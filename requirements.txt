@@ -1,0 +1,2 @@
+# 本專案後端完全使用 Python 3 標準函式庫，無需安裝任何第三方套件。
+# 保留此檔以相容 Render 預設的 pip install -r requirements.txt 建置流程。

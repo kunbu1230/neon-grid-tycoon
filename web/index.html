@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON GRID：超頻大亨</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- 暗夜基底背景（供全螢幕裝置與待機背景襯底） -->
+  <div class="cyber-bg" id="cyber-bg">
+    <div class="cyber-bg-atmosphere"></div>
+    <div class="cyber-bg-scanlines"></div>
+  </div>
+
+  <!-- 單一視窗指揮官辦公室舞台 -->
+  <main class="office-stage" id="game-stage">
+    <!-- 主場景：固定 16:9 一體繪製指揮官辦公室 ＋ 透明熱區 ＋ 動態資源擺件 -->
+    <section class="office-room hidden" id="office-room">
+      <!-- 右上角極簡財團識別牌 ＋ 系統設定齒輪（僅於辦公室桌面顯示，不遮擋裝置返回鍵） -->
+      <div class="office-top-right" id="office-top-right">
+        <div class="desk-corp-badge hidden" id="desk-corp-badge">
+          <span class="corp-badge-dot" id="corp-badge-dot"></span>
+          <span id="desk-corp-name">--</span>
+          <span class="mono-num corp-badge-lv" id="desk-corp-lv">鐵級</span>
+        </div>
+        <button type="button" class="gear-btn" id="btn-open-settings" title="系統選單（規則 / 開新局）" aria-label="系統選單">⚙️</button>
+      </div>
+
+      <div class="office-canvas-16x9" id="office-canvas">
+        <img src="/assets/room/room_scene.jpg" class="pixel-art room-scene-img" alt="指揮官辦公室" />
+
+        <!-- 裁切在落地窗玻璃區域內的動態雨滴與警報氛圍 -->
+        <div class="room-window-rain" aria-hidden="true">
+          <canvas id="cyber-rain-canvas" class="cyber-rain-canvas"></canvas>
+          <div class="room-window-mood"></div>
+        </div>
+
+        <!-- 熱區 1：左上壁掛新聞電視 -->
+        <button type="button" class="room-hotspot prop-tv" id="prop-tv"
+          data-inspect="都市新聞電視 — 檢視本回合事件與部署防禦 [快捷鍵 1]"
+          aria-label="都市新聞電視">
+          <div class="tv-mini-screen" id="tv-mini-screen">
+            <div class="tv-mini-top">
+              <span class="tv-mini-live" id="tv-mini-live">LIVE</span>
+              <span class="tv-mini-tag mono-num">CH-07</span>
+            </div>
+            <div class="tv-mini-title" id="tv-mini-title">等待開局...</div>
+            <div class="tv-mini-status" id="tv-mini-status">--</div>
+            <div class="tv-mini-radar" id="tv-mini-radar">--</div>
+          </div>
+          <span class="hs-corners" aria-hidden="true"></span>
+        </button>
+
+        <!-- 熱區 2：桌左企業終端電腦（hover 時像素級貼合曲面 CRT 亮起） -->
+        <button type="button" class="room-hotspot prop-computer" id="prop-computer"
+          data-inspect="企業終端電腦 — 交易所 · 科技研發 · 損益試算 · 排行 [2 / Tab]"
+          aria-label="企業終端電腦">
+          <img src="/assets/room/fx_comp_lit.png" class="pixel-art comp-lit-img" alt="" aria-hidden="true" />
+          <span class="prop-led-dot prop-led-red hidden" id="comp-alert-dot" title="有營運風險警報"></span>
+          <span class="prop-led-dot prop-led-purple hidden" id="comp-tech-dot" title="可升級科技或專精"></span>
+        </button>
+
+        <!-- 桌中預留桌墊區：三種動態分階資源擺件 ＋ 嵌入式微型單色 LED 燈牌 -->
+        <div class="desk-resources-rack" aria-label="資源持有量">
+          <button type="button" class="res-prop-slot" id="prop-res-money"
+            data-inspect="信用金錢 — 點擊前往電腦「損益試算」">
+            <img id="res-img-money" src="/assets/room/res_money_2.png" class="pixel-art res-prop-img" alt="金錢" />
+            <span class="res-led-plate res-led-money" id="pill-money">
+              <span class="res-led-tag mono-num">CR</span>
+              <span class="mono-num res-led-val" id="res-money">--</span>
+            </span>
+          </button>
+
+          <button type="button" class="res-prop-slot" id="prop-res-food"
+            data-inspect="合成糧食 — 結算歸零即破產！點擊檢視「損益試算」">
+            <img id="res-img-food" src="/assets/room/res_food_2.png" class="pixel-art res-prop-img" alt="合成糧食" />
+            <span class="res-led-plate res-led-food" id="pill-food">
+              <span class="res-led-tag mono-num">FD</span>
+              <span class="mono-num res-led-val" id="res-food">--</span>
+            </span>
+          </button>
+
+          <button type="button" class="res-prop-slot" id="prop-res-power"
+            data-inspect="電網電力 — 不足將導致工廠跳電停工！點擊檢視「損益試算」">
+            <img id="res-img-power" src="/assets/room/res_power_2.png" class="pixel-art res-prop-img" alt="電力" />
+            <span class="res-led-plate res-led-power" id="pill-power">
+              <span class="res-led-tag mono-num">PW</span>
+              <span class="mono-num res-led-val" id="res-power">--</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- 熱區 3：桌中前手牌卡盒 -->
+        <button type="button" class="room-hotspot prop-deck" id="prop-hand-deck"
+          data-inspect="企業手牌盒 — 拉出底部手牌抽屜出牌或查看增益"
+          aria-label="企業手牌盒">
+          <span class="prop-oc-led hidden" id="desk-oc-dot" title="本回合超頻啟動中"></span>
+          <span class="hs-corners" aria-hidden="true"></span>
+        </button>
+
+        <!-- 熱區 4：桌右全息產業投影沙盤（hover 時全息掃描波＋投影光束增強） -->
+        <button type="button" class="room-hotspot prop-diorama" id="prop-diorama"
+          data-inspect="名下產業投影沙盤 — 建造／升級工廠 · 農田 · 發電機 [快捷鍵 3]"
+          aria-label="名下產業投影沙盤">
+          <div class="diorama-holo-fx" aria-hidden="true">
+            <div class="holo-grid-glow"></div>
+            <div class="holo-scan-beam"></div>
+          </div>
+        </button>
+
+        <!-- 熱區 5：桌右前翻頁日曆（左右雙翻頁數字窗） -->
+        <button type="button" class="room-hotspot prop-calendar" id="prop-calendar"
+          data-inspect="機械翻頁日曆 — 點擊翻到下一回合並進行結算"
+          aria-label="翻頁結束回合">
+          <div class="cal-face">
+            <span class="cal-flap cal-flap-left mono-num" id="cal-day-num">D01</span>
+            <span class="cal-flap cal-flap-right mono-num" id="cal-day-max">15</span>
+          </div>
+          <span class="cal-warn-pip hidden mono-num" id="cal-hint-text">WARN</span>
+          <span class="hs-corners" aria-hidden="true"></span>
+        </button>
+
+        <!-- 底部極簡冒險遊戲風格檢視提示條（hover 時安靜淡入） -->
+        <div class="room-inspect-bar" id="room-inspect-bar" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         裝置介面 1：都市新聞電視 (#device-tv) — CRT 電視機殼＋新聞直播介面
+         ================================================================== -->
+    <section class="device-screen device-tv hidden" id="device-tv" role="region" aria-label="都市新聞電視">
+      <div class="tv-chassis">
+        <div class="tv-crt-tube">
+          <img src="/assets/room/bg_device_tv.jpg" class="pixel-art tv-bg-img" alt="" aria-hidden="true" />
+          <div class="tv-crt-overlay" aria-hidden="true"></div>
+          <div class="tv-broadcast-bar">
+            <div class="tv-bar-left">
+              <button type="button" class="btn btn-tv-back btn-sm" id="btn-tv-close">← 返回辦公桌</button>
+              <span class="tv-onair-pill">● LIVE</span>
+              <span class="tv-round-banner" id="tv-round-banner">NNN 都市快報 // 全場事件播報</span>
+            </div>
+            <div class="device-nav-actions">
+              <span class="tv-channel-tag mono-num">REC ● CH-07</span>
+              <button type="button" class="btn btn-cyan btn-sm" id="btn-tv-to-shop">💻 前往交易所</button>
+            </div>
+          </div>
+
+          <div class="device-scroll-body">
+            <section class="event-radar-grid">
+              <div class="panel event-card current-event-panel" id="current-event-panel">
+                <div class="ev-card-layout">
+                  <div class="ev-art-col hidden" id="cur-ev-art-wrap">
+                    <div class="ev-art-frame">
+                      <img id="cur-ev-art" class="ev-art-img" alt="" />
+                      <div class="ev-art-plate" id="cur-ev-plate"></div>
+                    </div>
+                  </div>
+                  <div class="ev-info-col">
+                    <div class="panel-header">
+                      <span class="ev-heading">⚠️ 本回合全場事件</span>
+                      <div class="badge-group">
+                        <span class="attr-badge" id="cur-ev-attr">--</span>
+                        <span class="tier-badge" id="cur-ev-tier">--</span>
+                      </div>
+                    </div>
+                    <h3 id="cur-ev-name">等待開局...</h3>
+                    <p id="cur-ev-desc" class="ev-desc"></p>
+                    <div class="event-defense-status" id="cur-ev-defense"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel event-card next-event-panel" id="next-event-panel">
+                <div class="ev-card-layout">
+                  <div class="ev-art-col hidden" id="nxt-ev-art-wrap">
+                    <div class="ev-art-frame">
+                      <img id="nxt-ev-art" class="ev-art-img" alt="" />
+                      <div class="ev-art-plate" id="nxt-ev-plate"></div>
+                    </div>
+                  </div>
+                  <div class="ev-info-col">
+                    <div class="panel-header">
+                      <span class="ev-heading">🔮 下回合事件預告（雷達）</span>
+                      <div class="badge-group">
+                        <span class="attr-badge" id="nxt-ev-attr">--</span>
+                        <span class="tier-badge" id="nxt-ev-tier">--</span>
+                      </div>
+                    </div>
+                    <h3 id="nxt-ev-name">等待開局...</h3>
+                    <p id="nxt-ev-desc" class="ev-desc"></p>
+                    <div class="radar-tip" id="nxt-ev-ready">提前佈局：手牌無上限，看到高階預告可先囤對應屬性應對卡！</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div class="panel event-counter-panel" id="event-counter-panel">
+              <div class="panel-header">
+                <div>
+                  <h2>🛡️ 立即部署應對防禦</h2>
+                  <p class="sub-note">可打出符合本回合事件屬性的應對卡，或前往電腦交易所採購後再來防禦。</p>
+                </div>
+                <button type="button" class="btn btn-cyan btn-sm" id="btn-event-open-shop">💻 開啟交易所買應對卡</button>
+              </div>
+              <div id="event-counter-body" class="event-counter-body"></div>
+            </div>
+          </div>
+
+          <div class="tv-ticker-bar">
+            <span class="tv-ticker-badge mono-num">NEWS</span>
+            <span class="tv-ticker-text" id="tv-ticker-text">正在接收城市電網即時新聞訊號...</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-tv-open-hand">🎴 展開手牌</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         裝置介面 2：復古企業終端電腦 (#device-computer) — CRT 顯示器＋OS 工作列與視窗
+         ================================================================== -->
+    <section class="device-screen device-computer hidden" id="device-computer" role="region" aria-label="企業終端電腦">
+      <div class="comp-monitor-chassis">
+        <div class="comp-os-screen">
+          <div class="comp-os-desktop">
+            <!-- 左側：OS 系統通訊視窗 ＋ 程式捷徑圖示列表 -->
+            <aside class="comp-sidebar">
+              <div class="os-mini-window">
+                <div class="os-win-titlebar os-win-titlebar-sm">
+                  <span class="mono-num">COMMS_LINK.SYS</span>
+                </div>
+                <div class="commander-panel comp-commander-box" id="commander-panel">
+                  <div id="commander-card" class="commander-card"></div>
+                </div>
+              </div>
+
+              <nav class="comp-tabs" id="comp-tabs" role="tablist" aria-label="終端機應用程式">
+                <button type="button" class="comp-tab-btn active" data-comp-tab="shop">
+                  <span>🏪 交易所.exe</span>
+                </button>
+                <button type="button" class="comp-tab-btn" data-comp-tab="tech">
+                  <span>🔬 研發中心.exe</span>
+                  <span class="comp-tab-dot comp-tab-dot-purple hidden" id="comp-tech-alert">▲</span>
+                </button>
+                <button type="button" class="comp-tab-btn" data-comp-tab="finance">
+                  <span>📊 損益試算.exe</span>
+                  <span class="comp-tab-dot hidden" id="comp-finance-alert">!</span>
+                </button>
+                <button type="button" class="comp-tab-btn" data-comp-tab="standings">
+                  <span>🏆 財團排行.exe</span>
+                </button>
+                <button type="button" class="comp-tab-btn" data-comp-tab="logs">
+                  <span>📡 系統日誌.exe</span>
+                </button>
+                <button type="button" class="comp-tab-btn" data-comp-tab="jukebox">
+                  <span>🎵 點唱機.exe</span>
+                  <span class="comp-tab-dot comp-tab-dot-cyan hidden" id="comp-bgm-playing">♪</span>
+                </button>
+              </nav>
+            </aside>
+
+            <!-- 右側：經典 OS 應用程式視窗 -->
+            <div class="os-window">
+              <div class="os-win-titlebar">
+                <div class="os-win-title-left">
+                  <span class="comp-os-dot"></span>
+                  <span class="mono-num" id="comp-win-path">C:\NEON\EXCHANGE.EXE</span>
+                </div>
+                <div class="os-win-actions">
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-comp-to-diorama">🏙️ 產業沙盤</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-comp-to-tv">📺 新聞電視</button>
+                  <button type="button" class="btn btn-os-close btn-sm" id="btn-comp-close-top">✕ 登出</button>
+                </div>
+              </div>
+
+              <div class="comp-main">
+                <!-- 分頁 1：卡牌交易所 -->
+                <div class="comp-pane" id="comp-pane-shop" data-comp-pane="shop">
+                  <div class="panel shop-panel" id="shop-panel">
+                    <div class="panel-header">
+                      <div>
+                        <h2>🏪 卡牌交易所（分區販售 · 兩區獨立連買漲價）</h2>
+                        <p class="sub-note" id="shop-status-note">應對區每回合首次刷新免費；增益區不可刷新。</p>
+                      </div>
+                    </div>
+                    <div class="shop-zones">
+                      <div class="shop-zone zone-counter">
+                        <div class="zone-header">
+                          <div>
+                            <h3>🛡️ 應對區 <span class="zone-tag">防禦事件</span></h3>
+                            <span class="sub-note" id="zone-note-counter"></span>
+                          </div>
+                          <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-shop">🔄 刷新應對區（免費）</button>
+                        </div>
+                        <div class="shop-grid" id="shop-grid-counter"></div>
+                      </div>
+
+                      <div class="shop-zone zone-buff">
+                        <div class="zone-header">
+                          <div>
+                            <h3>⚡ 增益區 <span class="zone-tag zone-tag-lock">不可刷新</span></h3>
+                            <span class="sub-note" id="zone-note-buff"></span>
+                          </div>
+                        </div>
+                        <div class="shop-grid" id="shop-grid-buff"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 分頁 2：科技研發樹 -->
+                <div class="comp-pane hidden" id="comp-pane-tech" data-comp-pane="tech">
+                  <div class="panel tech-terminal-panel" id="tech-panel">
+                    <div class="panel-header">
+                      <div>
+                        <h2>🔬 科技研發中心 (R&amp;D TERMINAL)</h2>
+                        <p class="sub-note">主科技每回合限升 1 階（解鎖商店階級）；3 條專精樹逐階解鎖銅／銀／金級建築與特化能力</p>
+                      </div>
+                    </div>
+                    <div class="tech-panel-body">
+                      <div id="tech-body"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 分頁 3：回合結束損益試算 -->
+                <div class="comp-pane hidden" id="comp-pane-finance" data-comp-pane="finance">
+                  <div class="panel preview-panel">
+                    <div class="panel-header">
+                      <h2>📊 回合結束損益試算</h2>
+                      <span class="sub-note">即時模擬本回合結束後的資源增減與淘汰風險</span>
+                    </div>
+                    <div id="preview-warnings" class="warnings-box"></div>
+                    <div id="preview-breakdown" class="preview-breakdown"></div>
+                    <div class="comp-finance-footer">
+                      <button type="button" class="btn btn-magenta btn-lg" id="btn-comp-end-turn">
+                        ⚡ 確認結束本回合並結算
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 分頁 4：財團排行 -->
+                <div class="comp-pane hidden" id="comp-pane-standings" data-comp-pane="standings">
+                  <div class="panel standings-panel">
+                    <div class="panel-header">
+                      <h2>🏆 財團即時資產榜</h2>
+                      <span class="sub-note">依總資金與科技進度即時排名</span>
+                    </div>
+                    <div id="standings-list" class="standings-list"></div>
+                  </div>
+                </div>
+
+                <!-- 分頁 5：系統紀錄 -->
+                <div class="comp-pane hidden" id="comp-pane-logs" data-comp-pane="logs">
+                  <div class="panel log-panel">
+                    <div class="panel-header">
+                      <h2>📡 系統運算紀錄</h2>
+                      <span class="sub-note">近期事件、採購與結算明細</span>
+                    </div>
+                    <div id="game-logs" class="game-logs"></div>
+                  </div>
+                </div>
+
+                <!-- 分頁 6：NEON 點唱機 (BGM) -->
+                <div class="comp-pane hidden" id="comp-pane-jukebox" data-comp-pane="jukebox">
+                  <div class="panel jukebox-panel">
+                    <div class="panel-header">
+                      <div>
+                        <h2>🎵 NEON JUKEBOX // VA-11 HALL-A OST</h2>
+                        <p class="sub-note">單檔章節時間軸串流播放（支援 HTTP Range 206 無卡頓跳轉）</p>
+                      </div>
+                      <button type="button" class="btn btn-ghost btn-sm" id="btn-bgm-rescan">🔄 重新掃描音樂檔</button>
+                    </div>
+
+                    <div class="jukebox-missing-banner hidden" id="jukebox-missing-banner">
+                      <div class="jb-missing-title">⚠ 尚未偵測到音樂檔</div>
+                      <div class="jb-missing-desc">
+                        請將下載好的 VA-11 Hall-A 音檔（<code>.mp3</code> / <code>.m4a</code> / <code>.ogg</code> / <code>.webm</code> / <code>.opus</code> / <code>.wav</code>）直接放入：
+                      </div>
+                      <code class="jb-folder-code" id="jukebox-folder-path">web/assets/bgm/</code>
+                      <div class="jb-missing-desc">免重新命名，放好後按上方「重新掃描音樂檔」即可立即播放與切歌。</div>
+                    </div>
+
+                    <div class="jukebox-now-card">
+                      <div class="jb-now-top">
+                        <div class="jb-now-meta">
+                          <span class="jb-now-num mono-num" id="jukebox-now-num">#04</span>
+                          <span class="jb-now-title" id="jukebox-now-title">Every Day is Night</span>
+                          <span class="jb-now-badge mono-num" id="jukebox-now-badge">★ 精選</span>
+                        </div>
+                        <span class="jb-file-meta mono-num" id="jukebox-file-meta">尚未載入音檔</span>
+                      </div>
+
+                      <div class="jukebox-progress-row">
+                        <span class="mono-num jb-time" id="jukebox-time-cur">00:00</span>
+                        <div class="jukebox-progress-bar" id="jukebox-progress-bar" role="progressbar" aria-label="曲目播放進度" title="點擊跳轉進度">
+                          <div class="jukebox-progress-fill" id="jukebox-progress-fill"></div>
+                        </div>
+                        <span class="mono-num jb-time" id="jukebox-time-total">--:--</span>
+                      </div>
+
+                      <div class="jukebox-transport">
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-bgm-prev">⏮ 上一首</button>
+                        <button type="button" class="btn btn-cyan btn-sm jb-play-btn" id="btn-bgm-toggle">▶ 播放</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-bgm-next">⏭ 下一首</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="btn-bgm-mode">🔁 循序播放</button>
+                      </div>
+                    </div>
+
+                    <div class="jukebox-filters" id="jukebox-filters" role="tablist" aria-label="曲目篩選">
+                      <button type="button" class="jukebox-filter-btn active" data-jb-filter="featured">★ 精選 12 首</button>
+                      <button type="button" class="jukebox-filter-btn" data-jb-filter="all">💿 全部曲目 (48)</button>
+                      <button type="button" class="jukebox-filter-btn" data-jb-filter="bonus">✨ Bonus 附錄 (9)</button>
+                    </div>
+
+                    <div class="jukebox-track-list" id="jukebox-track-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部復古 OS 工作列 -->
+          <div class="comp-taskbar">
+            <button type="button" class="btn comp-start-btn btn-sm" id="btn-comp-close">⏻ 返回辦公桌</button>
+            <span class="comp-task-hint mono-num">NEON-OS v7.0 // TAB 切換 · ESC 返回辦公桌</span>
+            <div class="comp-systray mono-num">
+              <span class="systray-item money">CR <strong id="comp-res-money">--</strong></span>
+              <span class="systray-item food">FD <strong id="comp-res-food">--</strong></span>
+              <span class="systray-item power">PW <strong id="comp-res-power">--</strong></span>
+              <span class="systray-item tech">TECH <strong id="comp-res-tech">--</strong></span>
+              <span class="systray-day" id="comp-tray-day">DAY 01/15</span>
+            </div>
+          </div>
+        </div>
+        <div class="comp-bezel-brand mono-num" aria-hidden="true">
+          <span>NEON-TECH CRT-9000</span>
+          <span class="comp-bezel-led"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         裝置介面 3：全息產業投影沙盤 (#device-diorama) — 發光藍圖投影網格介面
+         ================================================================== -->
+    <section class="device-screen device-diorama hidden" id="device-diorama" role="region" aria-label="名下產業全息沙盤">
+      <div class="holo-projection-frame">
+        <div class="holo-topbar">
+          <div class="device-brand">
+            <button type="button" class="btn btn-holo-back btn-sm" id="btn-dio-close">← 返回辦公桌</button>
+            <span class="dio-holo-pill">HOLO-GRID</span>
+            <span class="device-title">全息產業投影圖 // 生產設施總覽</span>
+          </div>
+          <div class="device-res-strip mono-num">
+            <span class="device-res-pill money">💰 <strong id="dio-res-money">--</strong></span>
+            <span class="device-res-pill food">🥗 <strong id="dio-res-food">--</strong></span>
+            <span class="device-res-pill power">⚡ <strong id="dio-res-power">--</strong></span>
+            <span class="device-res-pill tech">🔬 <strong id="dio-res-tech">--</strong></span>
+          </div>
+          <div class="device-nav-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-dio-to-tech">🔬 前往研發科技</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-dio-to-shop">💻 前往交易所</button>
+          </div>
+        </div>
+
+        <div class="holo-grid-canvas">
+          <img src="/assets/room/bg_device_diorama.jpg" class="pixel-art holo-bg-img" alt="" aria-hidden="true" />
+          <div class="holo-bg-overlay" aria-hidden="true"></div>
+          <div class="device-scroll-body">
+            <div class="buildings-panel" id="buildings-panel">
+              <div class="panel-header">
+                <h2>🏗️ 生產設施佈局（每類上限 4 座 · 最高金級）</h2>
+                <span class="sub-note">升級受限於對應「專精科技樹」；欲超頻請點擊下方展開手牌抽屜</span>
+              </div>
+              <div class="buildings-grid" id="buildings-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="device-bottom-bar holo-bottom-bar">
+          <button type="button" class="btn btn-magenta btn-sm" id="btn-dio-open-hand">🎴 展開手牌啟動超頻</button>
+          <div class="dio-passive-summary" id="dio-passive-summary"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 共用底部手牌抽屜（辦公桌卡盒 / 電視 / 沙盤皆可開啟） -->
+  <div class="hand-drawer-backdrop hidden" id="hand-drawer-backdrop">
+    <div class="hand-drawer" id="hand-drawer" role="dialog" aria-modal="true" aria-label="企業手牌抽屜">
+      <div class="hand-drawer-header">
+        <div class="hand-drawer-left">
+          <h2>🎴 企業手牌 <span class="count-pill mono-num" id="hand-count-badge">0 張</span></h2>
+          <div class="passive-strip" id="passive-strip"></div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-hand">✕ 收起手牌 [Esc]</button>
+      </div>
+      <div class="hand-grid" id="hand-grid"></div>
+    </div>
+  </div>
+
+  <!-- 換日暗場過場層（點擊翻頁日曆觸發） -->
+  <div class="day-transition hidden" id="day-transition" aria-hidden="true">
+    <div class="day-trans-card">
+      <div class="day-trans-kicker">DAY SHIFT // SETTLING GRID</div>
+      <div class="day-trans-text mono-num" id="day-trans-text">DAY 01 ➔ DAY 02</div>
+    </div>
+  </div>
+
+  <!-- 全螢幕遊戲封面標題畫面 -->
+  <div class="title-screen" id="start-modal">
+    <img src="/assets/cover.jpg" class="pixel-art title-bg-img" alt="NEON GRID 遊戲封面" />
+    <div class="title-vignette"></div>
+    <div class="title-scanlines"></div>
+
+    <div class="title-stage">
+      <div class="title-hero">
+        <div class="title-badge-row">
+          <span class="tier-badge tier-gold">v7.0</span>
+          <span class="title-kicker">CYBERPUNK RESOURCE STRATEGY</span>
+        </div>
+        <h1 class="title-logo">NEON GRID</h1>
+        <div class="title-subtitle">超頻大亨 <span class="title-slash">//</span> OVERCLOCK TYCOON</div>
+        <p class="title-desc">
+          在 15 回合的霓虹都市電網商戰中，掌握三屬性防禦、超頻增產與雙軌科技，從冷雨夜裡打造你的能源霸權。
+        </p>
+
+        <div class="title-menu">
+          <button type="button" class="btn btn-cyan title-play-btn" id="btn-open-setup">
+            ▶ 開始遊戲
+          </button>
+          <div class="title-sub-actions">
+            <button type="button" class="btn btn-ghost" id="btn-start-rules">📘 規則說明</button>
+            <button type="button" class="btn btn-ghost hidden" id="btn-resume-game">✕ 返回對局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 對戰選項彈窗（點擊封面「開始遊戲」後彈出） -->
+  <div class="modal-backdrop modal-backdrop-top hidden" id="setup-modal">
+    <div class="modal-card setup-modal-card">
+      <div class="modal-header">
+        <h2>⚙️ 選擇對戰模式與設定</h2>
+        <span class="tier-badge tier-cyan">SETUP</span>
+      </div>
+
+      <div class="setup-profile-row">
+        <img id="setup-preview-avatar" src="/assets/chars/human.jpg" class="pixel-art avatar-frame avatar-setup avatar-human" alt="玩家財團立繪" />
+        <div>
+          <div id="setup-preview-name" style="font-weight:800;font-size:0.96rem;color:var(--text)">零號策略師 · 就緒</div>
+          <div class="muted-text" style="font-size:0.8rem">挑選指揮官形象、對戰形式與人數後即可進入 15 回合電網商戰</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>選擇你的指揮官角色</label>
+        <div class="avatar-picker-grid" id="avatar-picker">
+          <button type="button" class="avatar-choice active" data-avatar="human">
+            <img src="/assets/chars/human.jpg" class="pixel-art avatar-frame avatar-pick avatar-human" alt="零號策略師" />
+            <span>零號策略師</span>
+          </button>
+          <button type="button" class="avatar-choice" data-avatar="conserv_agri">
+            <img src="/assets/chars/conserv_agri.jpg" class="pixel-art avatar-frame avatar-pick avatar-conserv_agri" alt="艾莉絲" />
+            <span>艾莉絲</span>
+          </button>
+          <button type="button" class="avatar-choice" data-avatar="hyper_overclock">
+            <img src="/assets/chars/hyper_overclock.jpg" class="pixel-art avatar-frame avatar-pick avatar-hyper_overclock" alt="維克多" />
+            <span>維克多</span>
+          </button>
+          <button type="button" class="avatar-choice" data-avatar="tech_energy">
+            <img src="/assets/chars/tech_energy.jpg" class="pixel-art avatar-frame avatar-pick avatar-tech_energy" alt="AX-7" />
+            <span>AX-7</span>
+          </button>
+          <button type="button" class="avatar-choice" data-avatar="balanced">
+            <img src="/assets/chars/balanced.jpg" class="pixel-art avatar-frame avatar-pick avatar-balanced" alt="亞瑟" />
+            <span>亞瑟</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>對戰模式</label>
+        <div class="mode-options" id="mode-options">
+          <button type="button" class="mode-btn active" data-mode="vs_ai">
+            <strong>🤖 人機對戰（推薦）</strong>
+            <span>與不同性格的 AI 財團競爭 15 回合資產霸權</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="solo">
+            <strong>🎯 單人極限生存</strong>
+            <span>獨自挑戰 15 回合災變與攀升至 6 單位的生活耗糧</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="hotseat">
+            <strong>👥 同機輪流對戰</strong>
+            <span>2～4 位玩家在同一台電腦輪流決策</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group" id="player-count-group">
+          <label for="input-player-count">總玩家人數</label>
+          <select id="input-player-count">
+            <option value="2">2 人局</option>
+            <option value="3">3 人局</option>
+            <option value="4" selected>4 人局（推薦）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="input-human-name">你的財團名稱</label>
+          <input type="text" id="input-human-name" value="霓虹財團" maxlength="14" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-close-setup">← 返回封面</button>
+        <button type="button" class="btn btn-cyan btn-lg" id="btn-start-game">🚀 啟動電網，進入對局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 規則說明彈窗 -->
+  <div class="modal-backdrop hidden" id="rules-modal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2>📘 遊戲規則速覽 (v7.0)</h2>
+        <button type="button" class="btn btn-ghost" id="btn-close-rules">✕ 關閉</button>
+      </div>
+      <div class="rules-content">
+        <div class="rule-block">
+          <h4>1. 15 回合與勝負條件</h4>
+          <ul>
+            <li>全場共 <strong>15 回合</strong>；基礎生活耗糧每 3 回合遞增（<code>2 → 3 → 4 → 5 → 6</code>）。</li>
+            <li>結算時若<strong>合成糧食 ≤ 0</strong> 立即破產淘汰；第 15 回合結束金錢最多者勝。</li>
+            <li>低階事件溫和干擾，事件強度會隨回合與場上平均科技漸進提升；<strong>銀／金事件具毀滅性衝擊</strong>，請務必提早囤牌防禦！</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h4>2. 三屬性特攻應對卡</h4>
+          <ul>
+            <li>所有事件與應對卡分為 <strong>💰 金錢系 / 🥗 食物系 / ⚡ 電力系</strong>。</li>
+            <li><strong>嚴格配對</strong>：只有同屬性應對卡能防禦當回合事件！手牌無上限，可依雷達預告提前囤卡。</li>
+            <li>減傷倍率：同階以上 100% 免疫；低 1 階 50%；低 2 階 20%；低 3 階 10%。</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h4>3. 超頻綁定增益卡 &amp; 雙軌科技</h4>
+          <ul>
+            <li>每回合最多從手牌打出 <strong>1 張超頻增益卡</strong>，替對應類建築啟動超頻：<strong>鐵／銅級為固定數值加成</strong>，<strong>銀／金級為百分比倍率加成</strong>。</li>
+            <li><strong>主科技（鐵 → 金）</strong>：商店嚴格對應解鎖階級（<strong>鐵級 → 銅級 → 銀級 → 金級</strong>；增益區自銀級起不再出鐵卡）與專精上限；<strong>3 條專精樹（銅 → 金）</strong>逐階解鎖銅級～金級建築與特殊減耗變現。</li>
+          </ul>
+        </div>
+        <div class="rule-block">
+          <h4>4. 分區商店與回合通膨</h4>
+          <ul>
+            <li>商店分為 <strong>🛡️ 應對區 3 格</strong> 與 <strong>⚡ 增益區 3 格</strong>；應對區每回合<strong>首次刷新免費</strong>，後續費用翻倍（<code>$2 → $4 → $8...</code>），<strong>增益區不可刷新</strong>。</li>
+            <li>兩區各自獨立計算連買漲價（基礎為應對區 <code>+$2</code>／增益區 <code>+$3</code>，且隨該區通膨同步成長），售價採三階段加速通膨，並為鐵／銅低階卡設有漲價上限不致虧本。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊戲結束結算彈窗 -->
+  <div class="modal-backdrop hidden" id="gameover-modal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2 id="gameover-title">🏆 最終財團結算</h2>
+      </div>
+      <p id="gameover-subtitle" class="modal-desc"></p>
+      <div id="gameover-podium" class="podium-list"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btn-gameover-review">檢視場上紀錄</button>
+        <button type="button" class="btn btn-cyan btn-lg" id="btn-play-again">🔄 再開一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 系統設定選單彈窗（右上角 ⚙️ 齒輪開啟） -->
+  <div class="modal-backdrop hidden" id="settings-modal">
+    <div class="modal-card settings-modal-card" role="dialog" aria-modal="true" aria-label="系統選單">
+      <div class="modal-header">
+        <h2>⚙️ 系統選單</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-settings">✕</button>
+      </div>
+      <div class="settings-audio-box">
+        <div class="settings-audio-title">🔊 音效與環境音設定</div>
+        <div class="audio-ctrl-row">
+          <button type="button" class="btn btn-ghost btn-sm audio-mute-btn" id="btn-toggle-sfx-mute" title="靜音/開啟操作音效">🔊</button>
+          <span class="audio-ctrl-label">操作音效</span>
+          <input type="range" class="audio-slider" id="slider-sfx-vol" min="0" max="100" value="70" aria-label="操作音效音量" />
+          <span class="mono-num audio-vol-val" id="val-sfx-vol">70%</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-test-sfx" title="試聽音效">測試</button>
+        </div>
+        <div class="audio-ctrl-row">
+          <button type="button" class="btn btn-ghost btn-sm audio-mute-btn" id="btn-toggle-rain-mute" title="靜音/開啟雨夜環境音">🌧️</button>
+          <span class="audio-ctrl-label">雨夜環境</span>
+          <input type="range" class="audio-slider" id="slider-rain-vol" min="0" max="100" value="35" aria-label="雨夜環境音量" />
+          <span class="mono-num audio-vol-val" id="val-rain-vol">35%</span>
+        </div>
+        <div class="audio-ctrl-row">
+          <button type="button" class="btn btn-ghost btn-sm audio-mute-btn" id="btn-toggle-bgm-mute" title="靜音/開啟背景音樂">🎵</button>
+          <span class="audio-ctrl-label">背景音樂</span>
+          <input type="range" class="audio-slider" id="slider-bgm-vol" min="0" max="100" value="48" aria-label="背景音樂音量" />
+          <span class="mono-num audio-vol-val" id="val-bgm-vol">48%</span>
+        </div>
+        <div class="settings-bgm-mini">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-settings-bgm-prev" title="上一首">⏮</button>
+          <span class="settings-bgm-title mono-num" id="settings-bgm-title">尚未放入音樂檔</span>
+          <button type="button" class="btn btn-cyan btn-sm" id="btn-settings-bgm-toggle" title="播放/暫停">▶</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-settings-bgm-next" title="下一首">⏭</button>
+        </div>
+      </div>
+
+      <div class="settings-menu-list">
+        <button type="button" class="btn btn-ghost" id="btn-open-rules">📘 遊戲規則說明</button>
+        <button type="button" class="btn btn-cyan" id="btn-open-new">🔄 開新局 / 返回封面</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/audio.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

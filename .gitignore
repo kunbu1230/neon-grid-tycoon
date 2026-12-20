@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.env
+
+# OS generated
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Large/copyrighted BGM binaries (keep folder instruction .txt tracked)
+web/assets/bgm/*.mp3
+web/assets/bgm/*.m4a
+web/assets/bgm/*.mp4
+web/assets/bgm/*.ogg
+web/assets/bgm/*.webm
+web/assets/bgm/*.opus
+web/assets/bgm/*.wav
+web/assets/bgm/*.aac
+web/assets/bgm/*.flac

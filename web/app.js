@@ -1,0 +1,2343 @@
+/**
+ * NEON GRID：超頻大亨 - 指揮官辦公室與多裝置互動介面 (v7.0)
+ */
+
+const ROUND_BUFF_NAMES = {
+  disaster_monopoly: "🏛️ 金融豁免 (工廠 +25% 產出)",
+};
+
+const AVATAR_META = {
+  human: { label: "零號策略師 · 就緒", role: "霓虹都市戰術指揮官" },
+  conserv_agri: { label: "艾莉絲 · 就緒", role: "生技生態研究員" },
+  hyper_overclock: { label: "維克多 · 就緒", role: "重工超頻改造巨頭" },
+  tech_energy: { label: "AX-7 · 就緒", role: "量子電網仿生機僕" },
+  balanced: { label: "亞瑟 · 就緒", role: "泰坦資本元老" },
+};
+
+const CARD_ART_IDS = new Set([
+  "oc_iron_factory",
+  "oc_bronze_factory",
+  "oc_silver_factory",
+  "oc_gold_factory",
+  "oc_iron_farm",
+  "oc_bronze_farm",
+  "oc_silver_farm",
+  "oc_gold_farm",
+  "oc_iron_generator",
+  "oc_bronze_generator",
+  "oc_silver_generator",
+  "oc_gold_generator",
+  "ct_iron_money",
+  "ct_bronze_money",
+  "ct_silver_money",
+  "ct_gold_money",
+  "ct_iron_food",
+  "ct_bronze_food",
+  "ct_silver_food",
+  "ct_gold_food",
+  "ct_iron_power",
+  "ct_bronze_power",
+  "ct_silver_power",
+  "ct_gold_power",
+]);
+
+const BLDG_CARD_ART = new Set([
+  "factory_lv1",
+  "factory_lv2",
+  "factory_lv3",
+  "factory_lv4",
+  "farm_lv1",
+  "farm_lv2",
+  "farm_lv3",
+  "farm_lv4",
+  "generator_lv1",
+  "generator_lv2",
+  "generator_lv3",
+  "generator_lv4",
+]);
+
+const EVENT_ART_IDS = new Set([
+  "ev_iron_money",
+  "ev_iron_food",
+  "ev_iron_power",
+  "ev_bronze_money",
+  "ev_bronze_food",
+  "ev_bronze_power",
+  "ev_silver_money",
+  "ev_silver_food",
+  "ev_silver_power",
+  "ev_gold_money",
+  "ev_gold_food",
+  "ev_gold_power",
+]);
+
+let currentState = null;
+let selectedMode = "vs_ai";
+let selectedAvatar = "human";
+let activeDevice = "room"; // "room" | "tv" | "computer" | "diorama"
+let activeCompTab = "shop"; // "shop" | "tech" | "finance" | "standings" | "logs"
+let handDrawerOpen = false;
+let lastTurnKey = null;
+let isEndingTurn = false;
+let gameoverSfxPlayed = false;
+let bgMood = "ops"; // "ops" | "event" | "gold"
+const lastHudVals = { money: null, food: null, power: null };
+
+function playSfx(name) {
+  if (window.NeonAudio && typeof window.NeonAudio.play === "function") {
+    window.NeonAudio.play(name);
+  }
+}
+
+const officeRoom = document.getElementById("office-room");
+const deskCorpBadge = document.getElementById("desk-corp-badge");
+const deskCorpName = document.getElementById("desk-corp-name");
+const deskCorpLv = document.getElementById("desk-corp-lv");
+
+const deviceTv = document.getElementById("device-tv");
+const deviceComputer = document.getElementById("device-computer");
+const deviceDiorama = document.getElementById("device-diorama");
+
+const propTv = document.getElementById("prop-tv");
+const propComputer = document.getElementById("prop-computer");
+const propDiorama = document.getElementById("prop-diorama");
+const propHandDeck = document.getElementById("prop-hand-deck");
+const propCalendar = document.getElementById("prop-calendar");
+
+const handDrawerBackdrop = document.getElementById("hand-drawer-backdrop");
+const dayTransition = document.getElementById("day-transition");
+const dayTransText = document.getElementById("day-trans-text");
+const roomInspectBar = document.getElementById("room-inspect-bar");
+
+const startModal = document.getElementById("start-modal");
+const setupModal = document.getElementById("setup-modal");
+const btnResumeGame = document.getElementById("btn-resume-game");
+const rulesModal = document.getElementById("rules-modal");
+const gameoverModal = document.getElementById("gameover-modal");
+const settingsModal = document.getElementById("settings-modal");
+const btnCompEndTurn = document.getElementById("btn-comp-end-turn");
+
+function showToast(message, kind = "info") {
+  const container = document.getElementById("toast-container");
+  const el = document.createElement("div");
+  const cls = kind === true || kind === "error" ? "error" : kind === "success" ? "success" : "";
+  el.className = `toast ${cls}`.trim();
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.remove();
+  }, cls === "error" ? 3200 : 2200);
+}
+
+async function apiPost(url, payload) {
+  const playedCardType =
+    payload && payload.action === "play_card"
+      ? currentState?.active_player?.hand?.[payload.hand_index]?.card_type || null
+      : null;
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      playSfx("error");
+      if (data.message) showToast(data.message, "error");
+    } else {
+      if (data.message) showToast(data.message, "success");
+      if (url === "/api/action" && payload) {
+        if (payload.action === "buy_shop") playSfx("buy_card");
+        else if (payload.action === "refresh_shop") playSfx("refresh_shop");
+        else if (payload.action === "build") playSfx("build");
+        else if (payload.action === "upgrade") playSfx("upgrade");
+        else if (payload.action === "tech" || payload.action === "upgrade_spec") playSfx("tech_up");
+        else if (payload.action === "play_card") {
+          playSfx(playedCardType === "counter" ? "play_counter" : "play_overclock");
+        }
+      }
+    }
+    if (data.state) {
+      currentState = data.state;
+      renderAll();
+    }
+    return data;
+  } catch (err) {
+    playSfx("error");
+    showToast(`連線錯誤：${err.message}`, "error");
+    return null;
+  }
+}
+
+async function fetchState() {
+  try {
+    const res = await fetch("/api/state");
+    const data = await res.json();
+    if (data.state) {
+      currentState = data.state;
+      renderAll();
+    }
+  } catch (err) {
+    showToast("無法讀取遊戲狀態", "error");
+  }
+}
+
+function tierClass(tier) {
+  return `tier-${tier || "iron"}`;
+}
+
+function tierLabel(tier) {
+  const map = currentState?.config?.tier_labels || {
+    iron: "鐵級",
+    bronze: "銅級",
+    silver: "銀級",
+    gold: "金級",
+  };
+  return map[tier] || tier;
+}
+
+function levelTierKey(lv) {
+  const keys = ["iron", "bronze", "silver", "gold"];
+  const idx = Math.max(1, Math.min(4, Number(lv) || 1)) - 1;
+  return keys[idx] || "iron";
+}
+
+function levelTierLabel(lv) {
+  return tierLabel(levelTierKey(lv));
+}
+
+function specTierLabel(specLv) {
+  const n = Number(specLv) || 0;
+  return n <= 0 ? "未研發" : levelTierLabel(n + 1);
+}
+
+function attrLabel(attr) {
+  const map = currentState?.config?.attr_labels || {
+    money: "💰 金錢系",
+    food: "🥗 食物系",
+    power: "⚡ 電力系",
+  };
+  return map[attr] || attr;
+}
+
+function fmtSigned(num) {
+  if (num > 0) return `+${num}`;
+  return `${num}`;
+}
+
+function formatCost(costObj) {
+  if (!costObj) return "免費";
+  const parts = [];
+  if (costObj.money) parts.push(`$${costObj.money}`);
+  if (costObj.power) parts.push(`${costObj.power}⚡`);
+  if (costObj.food) parts.push(`${costObj.food}🥗`);
+  return parts.length ? parts.join(" + ") : "免費";
+}
+
+function canAfford(player, costObj) {
+  if (!costObj) return true;
+  return (
+    player.money >= (costObj.money || 0) &&
+    player.power >= (costObj.power || 0) &&
+    player.food >= (costObj.food || 0)
+  );
+}
+
+function updateBgMood() {
+  if (currentState && currentState.phase === "action") {
+    if (currentState.current_event && currentState.current_event.tier === "gold") {
+      bgMood = "gold";
+    } else if (activeDevice === "tv") {
+      bgMood = "event";
+    } else {
+      bgMood = "ops";
+    }
+  } else {
+    bgMood = "ops";
+  }
+  document.body.classList.toggle("bg-mood-event", bgMood === "event");
+  document.body.classList.toggle("bg-mood-gold", bgMood === "gold");
+  if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
+    window.NeonAudio.setContext({
+      active: Boolean(currentState && currentState.phase === "action"),
+      device: activeDevice,
+      mood: bgMood,
+    });
+  }
+}
+
+const COMP_WIN_PATHS = {
+  shop: "C:\\NEON\\EXCHANGE.EXE",
+  tech: "C:\\NEON\\R_AND_D.EXE",
+  finance: "C:\\NEON\\FINANCE.EXE",
+  standings: "C:\\NEON\\RANKINGS.EXE",
+  logs: "C:\\NEON\\SYSLOG.EXE",
+  jukebox: "C:\\NEON\\JUKEBOX.EXE",
+};
+
+function applyCompTab() {
+  document.querySelectorAll("#comp-tabs .comp-tab-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.compTab === activeCompTab);
+  });
+  document.querySelectorAll(".comp-pane[data-comp-pane]").forEach((pane) => {
+    pane.classList.toggle("hidden", pane.dataset.compPane !== activeCompTab);
+  });
+  const winPath = document.getElementById("comp-win-path");
+  if (winPath) {
+    winPath.textContent = COMP_WIN_PATHS[activeCompTab] || "C:\\NEON\\TERMINAL.EXE";
+  }
+}
+
+function applyDeviceState() {
+  const phase = currentState?.phase || "idle";
+  const playable = phase === "action" || phase === "game_over";
+
+  if (!playable) {
+    if (officeRoom) officeRoom.classList.add("hidden");
+    if (deviceTv) deviceTv.classList.add("hidden");
+    if (deviceComputer) deviceComputer.classList.add("hidden");
+    if (deviceDiorama) deviceDiorama.classList.add("hidden");
+    if (deskCorpBadge) deskCorpBadge.classList.add("hidden");
+    closeHandDrawer();
+    if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
+      window.NeonAudio.setContext({ active: false, device: "room", mood: "ops" });
+    }
+    return;
+  }
+
+  if (deskCorpBadge) deskCorpBadge.classList.remove("hidden");
+  if (officeRoom) officeRoom.classList.toggle("hidden", activeDevice !== "room");
+  if (deviceTv) deviceTv.classList.toggle("hidden", activeDevice !== "tv");
+  if (deviceComputer) deviceComputer.classList.toggle("hidden", activeDevice !== "computer");
+  if (deviceDiorama) deviceDiorama.classList.toggle("hidden", activeDevice !== "diorama");
+  updateBgMood();
+}
+
+function setInspectHint(text) {
+  if (!roomInspectBar) return;
+  if (text) {
+    roomInspectBar.textContent = text;
+    roomInspectBar.classList.add("is-visible");
+  } else {
+    roomInspectBar.textContent = "";
+    roomInspectBar.classList.remove("is-visible");
+  }
+}
+
+function openDevice(device, compTab) {
+  const prevDevice = activeDevice;
+  const target = ["room", "tv", "computer", "diorama"].includes(device) ? device : "room";
+  if (target === "computer" && compTab) {
+    activeCompTab = compTab;
+  }
+  if (target !== "room") {
+    setInspectHint("");
+  }
+  if (target === "computer") {
+    closeHandDrawer();
+    applyCompTab();
+  }
+  activeDevice = target;
+  if (target !== prevDevice) {
+    if (target === "tv") playSfx("tv_open");
+    else if (target === "computer") playSfx("comp_open");
+    else if (target === "diorama") playSfx("diorama_open");
+    else if (target === "room") playSfx("device_close");
+  }
+  applyDeviceState();
+  if (currentState && currentState.active_player) {
+    renderHand();
+  }
+}
+
+function closeDevice() {
+  openDevice("room");
+}
+
+function openHandDrawer() {
+  const wasOpen = handDrawerOpen;
+  setInspectHint("");
+  handDrawerOpen = true;
+  if (!wasOpen) playSfx("deck_open");
+  if (currentState && currentState.active_player) {
+    renderHand();
+  }
+  if (handDrawerBackdrop) handDrawerBackdrop.classList.remove("hidden");
+}
+
+function closeHandDrawer() {
+  const wasOpen = handDrawerOpen;
+  handDrawerOpen = false;
+  if (wasOpen) playSfx("deck_close");
+  if (handDrawerBackdrop) handDrawerBackdrop.classList.add("hidden");
+}
+
+function openSettingsModal() {
+  if (settingsModal) settingsModal.classList.remove("hidden");
+}
+
+function closeSettingsModal() {
+  if (settingsModal) settingsModal.classList.add("hidden");
+}
+
+function openTitleScreen() {
+  const hasActiveGame = Boolean(currentState && currentState.phase !== "idle");
+  if (btnResumeGame) {
+    btnResumeGame.classList.toggle("hidden", !hasActiveGame);
+  }
+  setupModal.classList.add("hidden");
+  startModal.classList.remove("hidden");
+}
+
+function hasAffordableTech(p) {
+  if (!p || !currentState?.config) return false;
+  const techMap = currentState.config.tech || {};
+  const specMap = currentState.config.spec_tech || {};
+  const curMain = techMap[p.tech_level];
+  const nextMain = techMap[p.tech_level + 1];
+  if (nextMain && !p.tech_upgraded_this_round && canAfford(p, nextMain.cost)) {
+    return true;
+  }
+  const maxSpecAllowed = curMain?.max_spec_level || 1;
+  return ["factory", "farm", "generator"].some((btype) => {
+    const scfg = specMap[btype];
+    if (!scfg) return false;
+    const nextLv = (p.spec_tech?.[btype] || 0) + 1;
+    const nextCfg = scfg.levels?.[nextLv];
+    return Boolean(nextCfg && nextLv <= maxSpecAllowed && canAfford(p, nextCfg.cost));
+  });
+}
+
+function flashValue(el, key, newValText) {
+  if (!el) return;
+  el.textContent = newValText;
+  if (lastHudVals[key] !== null && lastHudVals[key] !== newValText) {
+    el.classList.remove("val-flash");
+    void el.offsetWidth;
+    el.classList.add("val-flash");
+  }
+  lastHudVals[key] = newValText;
+}
+
+function resourceSpritePath(kind, amount) {
+  if (kind === "money") {
+    const lv = amount >= 30 ? 3 : amount >= 10 ? 2 : 1;
+    return `/assets/room/res_money_${lv}.png`;
+  }
+  if (kind === "food") {
+    const lv = amount >= 9 ? 3 : amount >= 4 ? 2 : 1;
+    return `/assets/room/res_food_${lv}.png`;
+  }
+  const lv = amount >= 9 ? 3 : amount >= 4 ? 2 : 1;
+  return `/assets/room/res_power_${lv}.png`;
+}
+
+function renderRoomProps() {
+  const s = currentState;
+  const p = s?.active_player;
+  const pv = s?.preview;
+  const cur = s?.current_event;
+  const nxt = s?.next_event;
+  if (!p) return;
+
+  if (deskCorpName) deskCorpName.textContent = p.name;
+  if (deskCorpLv) deskCorpLv.textContent = levelTierLabel(p.tech_level);
+
+  // 1. 桌面三種資源實體擺件＋LED 燈牌
+  const moneyImg = document.getElementById("res-img-money");
+  const foodImg = document.getElementById("res-img-food");
+  const powerImg = document.getElementById("res-img-power");
+  if (moneyImg) moneyImg.src = resourceSpritePath("money", p.money);
+  if (foodImg) foodImg.src = resourceSpritePath("food", p.food);
+  if (powerImg) powerImg.src = resourceSpritePath("power", p.power);
+
+  flashValue(document.getElementById("res-money"), "money", String(p.money));
+  flashValue(document.getElementById("res-food"), "food", String(p.food));
+  flashValue(document.getElementById("res-power"), "power", String(p.power));
+
+  const pillFood = document.getElementById("pill-food");
+  const pillPower = document.getElementById("pill-power");
+  if (pillFood) {
+    pillFood.classList.toggle("res-danger", Boolean(pv?.will_eliminate || p.food <= 2));
+    pillFood.classList.toggle("res-warn", Boolean(!pv?.will_eliminate && p.food > 2 && p.food <= 4));
+  }
+  if (pillPower) {
+    pillPower.classList.toggle("res-danger", Boolean(pv?.blackout || p.power <= 1));
+    pillPower.classList.toggle("res-warn", Boolean(!pv?.blackout && p.power >= 2 && p.power <= 3));
+  }
+
+  // 2. 裝置頂部資源條同步
+  [
+    ["comp-res-money", p.money],
+    ["comp-res-food", p.food],
+    ["comp-res-power", p.power],
+    ["comp-res-tech", levelTierLabel(p.tech_level)],
+    ["dio-res-money", p.money],
+    ["dio-res-food", p.food],
+    ["dio-res-power", p.power],
+    ["dio-res-tech", levelTierLabel(p.tech_level)],
+  ].forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val);
+  });
+
+  // 3. 左上壁掛新聞電視小螢幕（純精簡訊號字，無 Emoji）與直播介面文字
+  const tvLive = document.getElementById("tv-mini-live");
+  const tvTitle = document.getElementById("tv-mini-title");
+  const tvStatus = document.getElementById("tv-mini-status");
+  const tvRadar = document.getElementById("tv-mini-radar");
+  if (cur && tvLive && tvTitle && tvStatus && tvRadar) {
+    tvTitle.textContent = cur.name || "都市快訊";
+    if (p.counter_played) {
+      const pct = pv?.event_impact?.mitigation_pct ?? 100;
+      tvLive.textContent = "SHIELD";
+      tvLive.className = "tv-mini-live is-ok";
+      tvStatus.textContent = `已防禦 -${pct}%`;
+      tvStatus.className = "tv-mini-status is-ok";
+    } else {
+      tvLive.textContent = cur.tier === "gold" ? "ALERT" : "LIVE";
+      tvLive.className = "tv-mini-live is-warn";
+      tvStatus.textContent = `[${tierLabel(cur.tier)}] 未防禦`;
+      tvStatus.className = "tv-mini-status is-warn";
+    }
+    tvRadar.textContent = nxt ? `下回:${nxt.name}` : "最終結算";
+    if (propTv) {
+      propTv.classList.toggle("is-shielded", Boolean(p.counter_played));
+      propTv.classList.toggle("is-alert", !p.counter_played);
+      propTv.classList.toggle("is-gold", cur.tier === "gold" && !p.counter_played);
+    }
+  }
+
+  const tvBanner = document.getElementById("tv-round-banner");
+  if (tvBanner) {
+    tvBanner.textContent = `NNN 都市快報 // 第 ${s.round} 回合事件專題`;
+  }
+  const tvTicker = document.getElementById("tv-ticker-text");
+  if (tvTicker) {
+    const defTxt = p.counter_played ? "已部署防禦" : "尚未防禦";
+    const nxtTxt = nxt ? `${tierLabel(nxt.tier)}·${nxt.name}` : "最終回合結算";
+    tvTicker.textContent = `本回焦點：${cur?.name || "--"}（${defTxt}） ｜ 下回預告：${nxtTxt}`;
+  }
+
+  // 4. 翻頁日曆顯示（雙翻頁）與電腦系統匣日期
+  const calDay = document.getElementById("cal-day-num");
+  const calMax = document.getElementById("cal-day-max");
+  const calHint = document.getElementById("cal-hint-text");
+  if (calDay) calDay.textContent = `D${String(s.round).padStart(2, "0")}`;
+  if (calMax) calMax.textContent = String(s.max_rounds);
+  if (calHint) {
+    calHint.classList.toggle("hidden", !pv?.will_eliminate);
+  }
+  if (propCalendar) {
+    propCalendar.classList.toggle("is-danger", Boolean(pv?.will_eliminate));
+    propCalendar.classList.toggle("hidden", s.phase !== "action");
+    propCalendar.setAttribute(
+      "data-inspect",
+      pv?.will_eliminate
+        ? `機械翻頁日曆（第 ${s.round}/${s.max_rounds} 回合）— 警告：結算後糧食將歸零，點擊仍會結束回合`
+        : `機械翻頁日曆（第 ${s.round}/${s.max_rounds} 回合）— 點擊翻頁結束本回合並結算`
+    );
+  }
+  const trayDay = document.getElementById("comp-tray-day");
+  if (trayDay) {
+    trayDay.textContent = `DAY ${String(s.round).padStart(2, "0")}/${s.max_rounds}`;
+  }
+
+  // 5. 電腦、手牌盒與全息沙盤指示燈及即時檢視提示
+  const hasDanger = Boolean(pv && (pv.will_eliminate || pv.blackout || (pv.warnings && pv.warnings.length > 0)));
+  const canTech = s.phase === "action" && hasAffordableTech(p);
+
+  const compAlertDot = document.getElementById("comp-alert-dot");
+  const compTechDot = document.getElementById("comp-tech-dot");
+  const compFinanceAlert = document.getElementById("comp-finance-alert");
+  const compTechAlert = document.getElementById("comp-tech-alert");
+  if (compAlertDot) compAlertDot.classList.toggle("hidden", !hasDanger);
+  if (compFinanceAlert) compFinanceAlert.classList.toggle("hidden", !hasDanger);
+  if (compTechDot) compTechDot.classList.toggle("hidden", !canTech);
+  if (compTechAlert) compTechAlert.classList.toggle("hidden", !canTech);
+  if (propComputer) propComputer.classList.toggle("is-danger", Boolean(pv?.will_eliminate || pv?.blackout));
+
+  const ocDotEl = document.getElementById("desk-oc-dot");
+  if (ocDotEl) ocDotEl.classList.toggle("hidden", !p.overclock_card);
+  if (propHandDeck) {
+    propHandDeck.setAttribute(
+      "data-inspect",
+      p.overclock_card
+        ? `企業手牌盒 — 持有 ${p.hand.length} 張手牌（本回超頻中：${p.overclock_card.name}）`
+        : `企業手牌盒 — 目前持有 ${p.hand.length} 張手牌，點擊拉出抽屜`
+    );
+  }
+
+  if (propDiorama) {
+    propDiorama.classList.toggle("is-overclocked", Boolean(p.overclock_card));
+    propDiorama.setAttribute(
+      "data-inspect",
+      `名下產業投影沙盤 — 目前擁有 ${p.buildings.length}/12 座生產設施 [快捷鍵 3]`
+    );
+  }
+
+  const dioSummary = document.getElementById("dio-passive-summary");
+  if (dioSummary) {
+    dioSummary.textContent = p.overclock_card
+      ? `⚡ 本回合超頻中：【${p.overclock_card.name}】`
+      : `手牌持有 ${p.hand.length} 張 · 尚未啟動超頻增益`;
+  }
+}
+
+function renderAll() {
+  if (!currentState) return;
+
+  if (currentState.phase === "idle") {
+    lastTurnKey = null;
+    gameoverSfxPlayed = false;
+    activeDevice = "room";
+    applyDeviceState();
+    closeSettingsModal();
+    openTitleScreen();
+    return;
+  }
+
+  if (currentState.phase === "action") {
+    gameoverSfxPlayed = false;
+    const turnKey = `${currentState.round}:${currentState.active_player_id}`;
+    if (turnKey !== lastTurnKey) {
+      const wasPlaying = lastTurnKey !== null;
+      lastTurnKey = turnKey;
+      activeDevice = "room";
+      closeHandDrawer();
+      if (wasPlaying && currentState.mode === "hotseat" && currentState.active_player) {
+        showToast(`輪到【${currentState.active_player.name}】決策`, "info");
+      }
+      if (currentState.current_event && currentState.current_event.tier === "gold") {
+        setTimeout(() => playSfx("gold_alert"), 260);
+      }
+    }
+  } else if (currentState.phase === "game_over") {
+    closeHandDrawer();
+    closeSettingsModal();
+    if (!gameoverSfxPlayed) {
+      gameoverSfxPlayed = true;
+      const winner = currentState.standings?.[0];
+      const won = Boolean(winner && !winner.eliminated && (currentState.mode === "hotseat" || winner.id === 0));
+      playSfx(won ? "victory" : "gameover");
+    }
+  }
+
+  applyDeviceState();
+  renderRoomProps();
+  renderEvents();
+  renderEventStageActions();
+  renderShop();
+  renderBuildings();
+  renderTech();
+  renderPreview();
+  renderStandings();
+  renderCommander();
+  renderLogs();
+  renderHand();
+
+  if (currentState.phase === "game_over") {
+    renderGameOver();
+  }
+}
+
+function personaAvatarUrl(persona) {
+  const valid = new Set(["human", "conserv_agri", "hyper_overclock", "tech_energy", "balanced"]);
+  const key = valid.has(persona) ? persona : "human";
+  return `/assets/chars/${key}.jpg`;
+}
+
+function cardArtUrl(cardId) {
+  return `/assets/cards/${cardId}.jpg`;
+}
+
+function buildCardInnerHtml(card, modeTag, matchTag, footerHtml) {
+  if (CARD_ART_IDS.has(card.id)) {
+    return `
+      <div class="tcg-face">
+        <img src="${cardArtUrl(card.id)}" class="pixel-art tcg-bg" alt="${card.name}" />
+        <div class="tcg-top-badges">
+          <div class="card-badges-left">
+            <span class="attr-badge attr-${card.attr}">${attrLabel(card.attr)}</span>
+            ${modeTag}
+          </div>
+          <span class="tier-badge ${tierClass(card.tier)}">${tierLabel(card.tier)}</span>
+        </div>
+        ${matchTag ? `<div class="tcg-match-wrap">${matchTag}</div>` : ""}
+        <div class="tcg-plate">
+          <div class="tcg-title">${card.name}</div>
+          <div class="tcg-desc">${card.description}</div>
+        </div>
+      </div>
+      <div class="tcg-footer">${footerHtml}</div>
+    `;
+  }
+
+  return `
+    <div>
+      <div class="card-top">
+        <div class="card-badges-left">
+          <span class="attr-badge attr-${card.attr}">${attrLabel(card.attr)}</span>
+          ${modeTag}
+        </div>
+        <span class="tier-badge ${tierClass(card.tier)}">${tierLabel(card.tier)}</span>
+      </div>
+      ${matchTag}
+      <div class="card-title">${card.name}</div>
+      <div class="card-desc">${card.description}</div>
+    </div>
+    <div>${footerHtml}</div>
+  `;
+}
+
+function renderAvatarImg(persona, name, sizeClass = "avatar-md") {
+  const valid = new Set(["human", "conserv_agri", "hyper_overclock", "tech_energy", "balanced"]);
+  const key = valid.has(persona) ? persona : "human";
+  return `<img src="${personaAvatarUrl(key)}" class="pixel-art avatar-frame ${sizeClass} avatar-${key}" alt="${name}" />`;
+}
+
+function setEventCardArt(prefix, ev) {
+  const wrap = document.getElementById(`${prefix}-ev-art-wrap`);
+  const img = document.getElementById(`${prefix}-ev-art`);
+  const plate = document.getElementById(`${prefix}-ev-plate`);
+  if (!wrap || !img || !plate) return;
+
+  if (ev && EVENT_ART_IDS.has(ev.id)) {
+    img.src = `assets/events/${ev.id}.jpg`;
+    img.alt = ev.name || "";
+    plate.textContent = "";
+    const titleEl = document.createElement("span");
+    titleEl.className = "ev-plate-title";
+    titleEl.textContent = ev.name || "";
+    plate.appendChild(titleEl);
+    wrap.classList.remove("hidden");
+  } else {
+    img.removeAttribute("src");
+    img.alt = "";
+    plate.textContent = "";
+    wrap.classList.add("hidden");
+  }
+}
+
+function renderEvents() {
+  const cur = currentState.current_event;
+  const nxt = currentState.next_event;
+  const p = currentState.active_player;
+  const pv = currentState.preview;
+
+  setEventCardArt("cur", cur);
+  setEventCardArt("nxt", nxt);
+
+  if (cur) {
+    const curPanel = document.getElementById("current-event-panel");
+    curPanel.classList.remove("ev-tier-iron", "ev-tier-bronze", "ev-tier-silver", "ev-tier-gold");
+    curPanel.classList.add(`ev-tier-${cur.tier || "iron"}`);
+
+    const attrEl = document.getElementById("cur-ev-attr");
+    attrEl.textContent = attrLabel(cur.attr);
+    attrEl.className = `attr-badge attr-${cur.attr}`;
+
+    const badge = document.getElementById("cur-ev-tier");
+    badge.textContent = tierLabel(cur.tier);
+    badge.className = `tier-badge ${tierClass(cur.tier)}`;
+
+    document.getElementById("cur-ev-name").textContent = cur.name;
+    document.getElementById("cur-ev-desc").textContent = cur.description;
+
+    const defBox = document.getElementById("cur-ev-defense");
+    if (p && p.counter_played) {
+      const pct = pv?.event_impact?.mitigation_pct ?? 100;
+      defBox.textContent = `🛡️ 已部署【${p.counter_played.name}】→ 減傷 ${pct}%（${pv?.event_impact?.note || ""}）`;
+      defBox.style.color = "var(--emerald)";
+    } else {
+      defBox.textContent = `尚未打出【${attrLabel(cur.attr)}】應對卡｜預計影響：${pv?.event_impact?.note || "無"}`;
+      defBox.style.color = "var(--gold)";
+    }
+  }
+
+  if (nxt) {
+    const attrEl = document.getElementById("nxt-ev-attr");
+    attrEl.textContent = attrLabel(nxt.attr);
+    attrEl.className = `attr-badge attr-${nxt.attr}`;
+
+    const badge = document.getElementById("nxt-ev-tier");
+    badge.textContent = tierLabel(nxt.tier);
+    badge.className = `tier-badge ${tierClass(nxt.tier)}`;
+
+    document.getElementById("nxt-ev-name").textContent = nxt.name;
+    document.getElementById("nxt-ev-desc").textContent = nxt.description;
+
+    const readyEl = document.getElementById("nxt-ev-ready");
+    if (p) {
+      const held = p.hand.filter((c) => c.card_type === "counter" && c.attr === nxt.attr);
+      if (held.length > 0) {
+        const tiers = held.map((c) => tierLabel(c.tier)).join(" / ");
+        readyEl.className = "radar-tip ready";
+        readyEl.textContent = `✅ 手牌已備妥【${attrLabel(nxt.attr)}】應對卡（${tiers}）`;
+      } else {
+        readyEl.className = "radar-tip warn";
+        readyEl.textContent = `💡 尚未持有【${attrLabel(nxt.attr)}】應對卡，建議提前囤牌防範！`;
+      }
+    }
+  }
+}
+
+function getCounterMatchTag(cardAttr, curEv, nxtEv) {
+  if (curEv && cardAttr === curEv.attr) {
+    return `<span class="match-tag match-now">🎯 對應本回合事件</span>`;
+  }
+  if (nxtEv && cardAttr === nxtEv.attr) {
+    return `<span class="match-tag match-next">🔮 對應下回合預告</span>`;
+  }
+  return "";
+}
+
+function renderEventStageActions() {
+  const body = document.getElementById("event-counter-body");
+  const p = currentState.active_player;
+  const cur = currentState.current_event;
+  const nxt = currentState.next_event;
+  const pv = currentState.preview;
+  if (!body || !p) return;
+
+  body.innerHTML = "";
+
+  if (p.counter_played) {
+    const pct = pv?.event_impact?.mitigation_pct ?? 100;
+    const okBox = document.createElement("div");
+    okBox.className = "event-defense-confirmed";
+    okBox.innerHTML = `
+      <div class="ev-def-confirmed-main">
+        <span class="tier-badge ${tierClass(p.counter_played.tier)}">${tierLabel(p.counter_played.tier)}</span>
+        <strong>🛡️ 已部署【${p.counter_played.name}】→ 減傷 ${pct}%</strong>
+        <span class="muted-text">（${pv?.event_impact?.note || "已生效"}）</span>
+      </div>
+      <div class="muted-text">防禦部署完成！可按右上角返回辦公桌進行建設、購買或直接翻日曆結算。</div>
+    `;
+    body.appendChild(okBox);
+    return;
+  }
+
+  const matches = cur
+    ? p.hand
+        .map((c, idx) => ({ c, idx }))
+        .filter(({ c }) => c.card_type === "counter" && c.attr === cur.attr)
+    : [];
+
+  if (matches.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "event-counter-empty";
+    empty.innerHTML = `
+      <span>手牌目前沒有可配對的【${attrLabel(cur?.attr)}】應對卡。可點右上方 <strong>💻 開啟交易所買應對卡</strong>，或直接返回辦公桌繼續經營。</span>
+    `;
+    body.appendChild(empty);
+    return;
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "event-counter-grid";
+  matches.forEach(({ c, idx }) => {
+    const hasTcgArt = CARD_ART_IDS.has(c.id);
+    const div = document.createElement("div");
+    div.className = `card-box ${hasTcgArt ? "card-tcg " : ""}card-tier-${c.tier} clickable`;
+    const matchTag = getCounterMatchTag(c.attr, cur, nxt);
+    const footer = `<button type="button" class="btn btn-cyan btn-sm" style="width:100%">🛡️ 立即打出防禦</button>`;
+    div.innerHTML = buildCardInnerHtml(c, "", matchTag, footer);
+    div.querySelector("button").addEventListener("click", () => {
+      apiPost("/api/action", {
+        player_id: p.id,
+        action: "play_card",
+        hand_index: idx,
+      });
+    });
+    grid.appendChild(div);
+  });
+  body.appendChild(grid);
+}
+
+function renderShop() {
+  const shop = currentState.shop;
+  const p = currentState.active_player;
+  const curEv = currentState.current_event;
+  const nxtEv = currentState.next_event;
+  if (!shop || !p) return;
+
+  const noteEl = document.getElementById("shop-status-note");
+  const statusParts = [
+    `📊 本回合物價：應對區 ×${shop.counter_inflation.toFixed(2)} ｜ 增益區 ×${shop.buff_inflation.toFixed(2)}`,
+  ];
+  if (shop.discount > 0) statusParts.push(`🎁 落後首購補貼 -$${shop.discount}`);
+  noteEl.textContent = statusParts.join(" ｜ ");
+
+  const counterNote = document.getElementById("zone-note-counter");
+  counterNote.textContent =
+    shop.counter_surge > 0
+      ? `本回合已購 ${shop.counter_buys} 張（本區溢價 +$${shop.counter_surge}）`
+      : `每買 1 張，本區其餘卡 +$${shop.surge_step.counter}`;
+
+  const buffNote = document.getElementById("zone-note-buff");
+  buffNote.textContent =
+    shop.buff_surge > 0
+      ? `本回合已購 ${shop.buff_buys} 張（本區溢價 +$${shop.buff_surge}）`
+      : `每買 1 張，本區其餘卡 +$${shop.surge_step.buff}`;
+
+  const refreshBtn = document.getElementById("btn-refresh-shop");
+  refreshBtn.textContent =
+    shop.refresh_cost === 0 ? "🔄 刷新應對區（免費）" : `🔄 刷新應對區 ($${shop.refresh_cost})`;
+  refreshBtn.className = `btn btn-sm ${shop.refresh_cost === 0 ? "btn-free-refresh" : "btn-ghost"}`;
+  refreshBtn.disabled = !shop.can_refresh;
+
+  const renderZone = (gridId, slots) => {
+    const grid = document.getElementById(gridId);
+    grid.innerHTML = "";
+    slots.forEach((slot) => {
+      const c = slot.card;
+      const isCounter = c.card_type === "counter";
+      const hasTcgArt = CARD_ART_IDS.has(c.id);
+      const div = document.createElement("div");
+      div.className = `card-box ${hasTcgArt ? "card-tcg " : ""}card-tier-${c.tier} ${
+        slot.sold ? "claimed" : slot.can_buy ? "clickable" : "card-disabled"
+      }`;
+
+      const modeTag = !isCounter
+        ? c.oc_mode === "flat"
+          ? `<span class="oc-mode-tag oc-mode-flat">固定加成</span>`
+          : `<span class="oc-mode-tag oc-mode-mult">倍率加成</span>`
+        : "";
+      const matchTag = isCounter ? getCounterMatchTag(c.attr, curEv, nxtEv) : "";
+
+      let footerHtml = "";
+      if (slot.sold) {
+        footerHtml = `<div class="sold-banner">✅ 已購入手牌</div>`;
+      } else {
+        const btnLabel = slot.can_buy ? `💰 購買 ($${slot.price})` : `資金不足 ($${slot.price})`;
+        footerHtml = `<button class="btn ${isCounter ? "btn-cyan" : "btn-magenta"} btn-sm mono-num" style="width:100%" ${
+          slot.can_buy ? "" : "disabled"
+        }>${btnLabel}</button>`;
+      }
+
+      div.innerHTML = buildCardInnerHtml(c, modeTag, matchTag, footerHtml);
+
+      if (!slot.sold && slot.can_buy) {
+        div.querySelector("button").addEventListener("click", () => {
+          apiPost("/api/action", {
+            player_id: p.id,
+            action: "buy_shop",
+            shop_index: slot.index,
+          });
+        });
+      }
+      grid.appendChild(div);
+    });
+  };
+
+  renderZone("shop-grid-counter", shop.counter_cards || []);
+  renderZone("shop-grid-buff", shop.buff_cards || []);
+}
+
+function renderHand() {
+  const p = currentState.active_player;
+  const curEv = currentState.current_event;
+  const nxtEv = currentState.next_event;
+  const bldgMap = currentState.config.buildings || {};
+  if (!p) return;
+
+  document.getElementById("hand-count-badge").textContent = `${p.hand.length} 張`;
+
+  const strip = document.getElementById("passive-strip");
+  strip.innerHTML = "";
+
+  if (p.overclock_card) {
+    const sp = document.createElement("span");
+    sp.className = "passive-badge";
+    sp.style.borderColor = "var(--magenta)";
+    sp.style.color = "#ff9fd0";
+    sp.style.background = "rgba(255, 59, 154, 0.15)";
+    sp.textContent = `⚡ 本回合超頻中：${p.overclock_card.name}`;
+    strip.appendChild(sp);
+  }
+
+  if (p.living_discount > 0) {
+    const sp = document.createElement("span");
+    sp.className = "passive-badge";
+    sp.textContent = `🌱 本回合生活耗糧 -${p.living_discount}`;
+    strip.appendChild(sp);
+  }
+
+  p.round_buffs.forEach((bk) => {
+    const sp = document.createElement("span");
+    sp.className = "passive-badge";
+    sp.style.borderColor = "var(--gold)";
+    sp.style.color = "var(--gold)";
+    sp.style.background = "rgba(245, 183, 0, 0.14)";
+    sp.textContent = `${ROUND_BUFF_NAMES[bk] || bk}`;
+    strip.appendChild(sp);
+  });
+
+  const grid = document.getElementById("hand-grid");
+  grid.innerHTML = "";
+
+  if (p.hand.length === 0) {
+    grid.innerHTML = `<div class="muted-text">目前手牌為空，可打開「企業終端電腦」於卡牌交易所購買應對或超頻增益卡。</div>`;
+    return;
+  }
+
+  const tierRank = { iron: 1, bronze: 2, silver: 3, gold: 4 };
+  const preferBuffs = activeDevice === "diorama";
+  const sortedItems = p.hand
+    .map((c, idx) => ({ c, idx }))
+    .sort((a, b) => {
+      const rankOf = (item) => {
+        if (preferBuffs) {
+          if (item.c.card_type === "buff") {
+            const hasTarget = p.buildings.some((bl) => bl.type === item.c.target_type);
+            if (p.overclock_card === null && hasTarget) return 0;
+            return 1;
+          }
+          if (curEv && item.c.attr === curEv.attr && p.counter_played === null) return 2;
+          return 3;
+        }
+        if (item.c.card_type === "counter") {
+          if (curEv && item.c.attr === curEv.attr && p.counter_played === null) return 0;
+          if (nxtEv && item.c.attr === nxtEv.attr) return 1;
+          return 2;
+        }
+        return 3;
+      };
+      const ra = rankOf(a);
+      const rb = rankOf(b);
+      if (ra !== rb) return ra - rb;
+      return (tierRank[b.c.tier] || 0) - (tierRank[a.c.tier] || 0);
+    });
+
+  sortedItems.forEach(({ c, idx }) => {
+    const isCounter = c.card_type === "counter";
+    let disabled = false;
+    let btnText = "";
+
+    if (isCounter) {
+      const attrMatch = curEv && c.attr === curEv.attr;
+      if (p.counter_played !== null) {
+        disabled = true;
+        btnText = "本回合已打過應對卡";
+      } else if (!attrMatch) {
+        disabled = true;
+        btnText = `屬性不符（需${attrLabel(curEv?.attr)}）`;
+      } else {
+        btnText = "🛡️ 打出抵禦本回合事件";
+      }
+    } else {
+      const targetName = bldgMap[c.target_type]?.name || c.target_type;
+      const hasTarget = p.buildings.some((b) => b.type === c.target_type);
+      if (p.overclock_card !== null) {
+        disabled = true;
+        btnText = "本回合已啟動過超頻卡";
+      } else if (!hasTarget) {
+        disabled = true;
+        btnText = `尚未擁有${targetName}`;
+      } else {
+        btnText = `⚡ 啟動【${targetName}】超頻`;
+      }
+    }
+
+    const hasTcgArt = CARD_ART_IDS.has(c.id);
+    const div = document.createElement("div");
+    div.className = `card-box ${hasTcgArt ? "card-tcg " : ""}card-tier-${c.tier} ${disabled ? "card-disabled" : "clickable"}`;
+
+    const modeTag = !isCounter
+      ? c.oc_mode === "flat"
+        ? `<span class="oc-mode-tag oc-mode-flat">固定加成</span>`
+        : `<span class="oc-mode-tag oc-mode-mult">倍率加成</span>`
+      : "";
+    const matchTag = isCounter ? getCounterMatchTag(c.attr, curEv, nxtEv) : "";
+    const handFooter = `<button class="btn ${isCounter ? "btn-cyan" : "btn-magenta"} btn-sm" style="width:100%" ${
+      disabled ? "disabled" : ""
+    }>${btnText}</button>`;
+
+    div.innerHTML = buildCardInnerHtml(c, modeTag, matchTag, handFooter);
+
+    const btn = div.querySelector("button");
+    btn.addEventListener("click", () => {
+      apiPost("/api/action", {
+        player_id: p.id,
+        action: "play_card",
+        hand_index: idx,
+      });
+    });
+
+    grid.appendChild(div);
+  });
+}
+
+function renderBuildings() {
+  const p = currentState.active_player;
+  const cfgAll = currentState.config.buildings;
+  const specCfgAll = currentState.config.spec_tech || {};
+  const buildCosts = currentState.build_costs || {};
+  const ocCard = p.overclock_card;
+  const genSpec = p.spec_tech?.generator || 0;
+  const allBonus = genSpec >= 3 ? 1 : 0;
+
+  const grid = document.getElementById("buildings-grid");
+  grid.innerHTML = "";
+
+  ["factory", "farm", "generator"].forEach((btype) => {
+    const cfg = cfgAll[btype];
+    const items = p.buildings.filter((b) => b.type === btype);
+    const isOc = ocCard && ocCard.target_type === btype;
+    const bCost = buildCosts[btype] || cfg.build_cost;
+    const specLv = p.spec_tech?.[btype] || 0;
+    const maxAllowedLv = Math.min(cfg.max_level, 1 + specLv);
+
+    const resKey = btype === "factory" ? "money" : btype === "farm" ? "food" : "power";
+    const resUnit = btype === "factory" ? "金錢" : btype === "farm" ? "食物" : "電力";
+    const perBldgBonus = allBonus + (specLv >= 1 ? 1 : 0);
+    const baseTotal = items.reduce((acc, b) => acc + (cfg.output[b.level][resKey] || 0) + perBldgBonus, 0);
+
+    const lane = document.createElement("div");
+    lane.className = `bldg-lane ${isOc ? "overclocked" : ""}`;
+
+    const pipsHtml = Array.from({ length: cfg.max_count }, (_, i) =>
+      `<span class="cap-pip ${i < items.length ? "filled" : ""}"></span>`
+    ).join("");
+
+    const statusHtml = isOc
+      ? `<span class="bldg-status-pill bldg-status-oc">⚡ 超頻中：【${ocCard.name}】</span>`
+      : `<span class="bldg-status-pill bldg-status-ok">🟢 正常運作中</span>`;
+
+    let slotsHtml = "";
+    items.forEach((b, idx) => {
+      const out = cfg.output[b.level];
+      const up = cfg.upkeep[b.level];
+      const stars = "★".repeat(b.level) + "☆".repeat(cfg.max_level - b.level);
+      const tierKey = ["iron", "bronze", "silver", "gold"][b.level - 1] || "iron";
+
+      const outChips = Object.entries(out)
+        .map(([k, v]) => {
+          const val = v + perBldgBonus;
+          const u = k === "money" ? "金" : k === "food" ? "糧" : "電";
+          return `<span class="stat-chip chip-out mono-num">+${val}${u}</span>`;
+        })
+        .join("");
+
+      const upChips = Object.entries(up)
+        .map(([k, v]) => {
+          const adj = btype === "farm" && k === "money" && specLv >= 2 ? Math.max(0, v - 1) : v;
+          const u = k === "money" ? "金" : k === "food" ? "糧" : "電";
+          return `<span class="stat-chip chip-up mono-num">-${adj}${u}</span>`;
+        })
+        .join("");
+
+      const nextLv = b.level + 1;
+      let footerHtml = `<div class="sold-banner" style="padding:5px 6px;font-size:0.76rem">✅ 已達滿級</div>`;
+      if (nextLv <= cfg.max_level) {
+        const upCost = cfg.upgrade_cost[nextLv];
+        const reqSpec = nextLv - 1;
+        const locked = nextLv > maxAllowedLv;
+        const affordable = !locked && canAfford(p, upCost);
+        const specTitle = specCfgAll[btype]?.title || "專精";
+        const label = locked ? `🔒 需${specTitle}·${specTierLabel(reqSpec)}` : `⬆ 升至${levelTierLabel(nextLv)} (${formatCost(upCost)})`;
+        footerHtml = `<button type="button" class="btn btn-cyan btn-sm btn-upgrade" style="width:100%" data-bid="${b.id}" ${
+          affordable ? "" : "disabled"
+        }>${label}</button>`;
+      }
+
+      const artKey = `${btype}_lv${b.level}`;
+      const hasCardArt = BLDG_CARD_ART.has(artKey);
+      const faceInnerHtml = `
+        <div class="tcg-top-badges">
+          <span class="attr-badge mono-num">#${idx + 1}</span>
+          <span class="tier-badge tier-${tierKey} mono-num">${levelTierLabel(b.level)} ${stars}</span>
+        </div>
+        <div class="tcg-plate bldg-tcg-plate">
+          <div class="tcg-title">${cfg.icon} ${cfg.name}</div>
+          <div class="bldg-chips">${outChips}${upChips}</div>
+        </div>
+      `;
+
+      if (hasCardArt) {
+        slotsHtml += `
+          <div class="card-box card-tcg bldg-slot-card card-tier-${tierKey} bldg-lv-${b.level}">
+            <div class="tcg-face">
+              <img src="/assets/buildings/bldg_${artKey}.jpg" class="pixel-art tcg-bg" alt="${cfg.name} ${levelTierLabel(b.level)}" />
+              ${faceInnerHtml}
+            </div>
+            <div class="tcg-footer">${footerHtml}</div>
+          </div>
+        `;
+      } else {
+        slotsHtml += `
+          <div class="card-box card-tcg bldg-slot-card bldg-slot-fallback card-tier-${tierKey} bldg-lv-${b.level}">
+            <div class="tcg-face bldg-fallback-face">
+              <div class="bldg-fallback-window">
+                <img src="/assets/buildings/bldg_${btype}.jpg" class="pixel-art bldg-fallback-img" alt="${cfg.name} ${levelTierLabel(b.level)}" />
+              </div>
+              ${faceInnerHtml}
+            </div>
+            <div class="tcg-footer">${footerHtml}</div>
+          </div>
+        `;
+      }
+    });
+
+    const canBuild = items.length < cfg.max_count && canAfford(p, bCost);
+    for (let k = items.length; k < cfg.max_count; k++) {
+      slotsHtml += `
+        <button type="button" class="bldg-empty-card btn-build" data-btype="${btype}" ${canBuild ? "" : "disabled"}>
+          <div class="bldg-empty-face">
+            <span class="bldg-empty-slotid mono-num">#${k + 1} 空槽位</span>
+            <span class="bldg-empty-plus">＋</span>
+            <span class="bldg-empty-name">建造${cfg.name}</span>
+          </div>
+          <div class="bldg-empty-footer mono-num">${canBuild ? `🔨 建造 (${formatCost(bCost)})` : `資源不足 (${formatCost(bCost)})`}</div>
+        </button>
+      `;
+    }
+
+    lane.innerHTML = `
+      <div class="bldg-lane-head">
+        <div class="bldg-lane-title-group">
+          <div class="bldg-title">${cfg.icon} ${cfg.name}</div>
+          <div class="cap-wrap">
+            <div class="cap-pips">${pipsHtml}</div>
+            <div class="bldg-count mono-num">${items.length}/${cfg.max_count}</div>
+          </div>
+          <div class="bldg-base-summary mono-num">基礎總產出：+${baseTotal} ${resUnit}${perBldgBonus > 0 ? `（含科技 +${perBldgBonus}/座）` : ""}</div>
+        </div>
+        ${statusHtml}
+      </div>
+      <div class="bldg-card-row">${slotsHtml}</div>
+    `;
+
+    grid.appendChild(lane);
+  });
+
+  grid.querySelectorAll(".btn-build").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      apiPost("/api/action", {
+        player_id: p.id,
+        action: "build",
+        btype: btn.dataset.btype,
+      });
+    });
+  });
+
+  grid.querySelectorAll(".btn-upgrade").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      apiPost("/api/action", {
+        player_id: p.id,
+        action: "upgrade",
+        building_id: Number(btn.dataset.bid),
+      });
+    });
+  });
+}
+
+function renderTech() {
+  const p = currentState.active_player;
+  const techMap = currentState.config.tech;
+  const specMap = currentState.config.spec_tech || {};
+  const cur = techMap[p.tech_level];
+  const next = techMap[p.tech_level + 1];
+
+  const body = document.getElementById("tech-body");
+  if (!body) return;
+
+  const nodePerks = {
+    1: "應對/增益：僅鐵級",
+    2: "解鎖銅卡 · 建築 -$1",
+    3: "解鎖銀卡 · 增益去鐵",
+    4: "解鎖稀有金卡 · 建築 -$2",
+  };
+  const nodesHtml = [1, 2, 3, 4]
+    .map((lv) => {
+      const tCfg = techMap[lv];
+      const stateCls = lv < p.tech_level ? "done" : lv === p.tech_level ? "current" : "";
+      const shortName = tCfg.name.replace(/^(?:Lv\.\d+\s*|(?:鐵|銅|銀|金)級\s*[·・]\s*)/, "");
+      return `
+        <div class="tech-node ${stateCls}">
+          <img src="/assets/tech/tech_lv${lv}.jpg" class="pixel-art tech-icon tech-icon-lv${lv}" alt="${shortName}" />
+          <div class="tech-node-lv mono-num">${lv < p.tech_level ? "✅ " : lv === p.tech_level ? "▶ " : ""}${levelTierLabel(lv)}</div>
+          <div class="tech-node-name">${shortName}</div>
+          <div class="tech-node-perk">${nodePerks[lv]}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  let nextCardHtml = `
+    <div class="tech-next-card">
+      <div class="tech-next-head">
+        <img src="/assets/tech/tech_lv4.jpg" class="pixel-art tech-next-icon tech-icon-lv4" alt="主科技滿級" />
+        <div>
+          <div class="tech-lv-title">🎉 主科技已達頂峰</div>
+          <div class="muted-text" style="font-size:0.8rem;margin-top:4px">${cur.description}</div>
+        </div>
+      </div>
+      <div class="bldg-status-pill bldg-status-ok" style="text-align:center">✅ 最高權限已解鎖</div>
+    </div>
+  `;
+
+  if (next) {
+    const nextLv = p.tech_level + 1;
+    const canUpgrade = !p.tech_upgraded_this_round && canAfford(p, next.cost);
+    const lockNote = p.tech_upgraded_this_round ? "（本回合已升級過）" : "";
+    nextCardHtml = `
+      <div class="tech-next-card">
+        <div class="tech-next-head">
+          <img src="/assets/tech/tech_lv${nextLv}.jpg" class="pixel-art tech-next-icon tech-icon-lv${nextLv}" alt="${next.name}" />
+          <div>
+            <div style="font-size:0.88rem;font-weight:800;color:var(--cyan)">下一階突破：${next.name}</div>
+            <div class="muted-text" style="font-size:0.78rem;margin-top:4px">${next.description}</div>
+          </div>
+        </div>
+        <button class="btn btn-cyan btn-sm" id="btn-upgrade-tech" style="width:100%" ${
+          canUpgrade ? "" : "disabled"
+        }>
+          🔬 升級主科技（${formatCost(next.cost)}）${lockNote}
+        </button>
+      </div>
+    `;
+  }
+
+  let specsHtml = "";
+  ["factory", "farm", "generator"].forEach((btype) => {
+    const scfg = specMap[btype];
+    if (!scfg) return;
+    const curLv = p.spec_tech?.[btype] || 0;
+    const nextLv = curLv + 1;
+    const nextCfg = scfg.levels[nextLv];
+    const maxSpecAllowed = cur.max_spec_level || 1;
+
+    const specPips = [1, 2, 3]
+      .map((i) => `<span class="spec-pip ${i <= curLv ? "filled" : ""}"></span>`)
+      .join("");
+
+    const unlockedSummary =
+      curLv === 0 ? "尚未研發專精階段" : `已啟用：${specTierLabel(curLv)} · ${scfg.levels[curLv].name}`;
+    let actionHtml = `<div class="bldg-status-pill bldg-status-ok" style="text-align:center">✅ 專精滿級</div>`;
+
+    if (nextCfg) {
+      const lockedByMain = nextLv > maxSpecAllowed;
+      const affordable = !lockedByMain && canAfford(p, nextCfg.cost);
+      const label = lockedByMain
+        ? `🔒 需主科技：${levelTierLabel(nextLv)}`
+        : `研發${specTierLabel(nextLv)}（${formatCost(nextCfg.cost)}）`;
+      actionHtml = `<button class="btn btn-magenta btn-sm btn-spec-up" style="width:100%" data-btype="${btype}" ${
+        affordable ? "" : "disabled"
+      }>${label}</button>`;
+    }
+
+    specsHtml += `
+      <div class="tech-mod-card ${curLv === 3 ? "researched" : ""}">
+        <div>
+          <div class="tech-mod-head">
+            <span class="spec-title-wrap">
+              <img src="/assets/buildings/bldg_${btype}.jpg" class="pixel-art spec-thumb" alt="${scfg.title}" />
+              <span>${scfg.icon} ${scfg.title}</span>
+            </span>
+            <span class="mono-num" style="color:var(--tech-purple)">${specTierLabel(curLv)}</span>
+          </div>
+          <div class="spec-pips" style="margin:6px 0">${specPips}</div>
+          <div style="font-size:0.76rem;color:var(--cyan);font-weight:700">${unlockedSummary}</div>
+          ${
+            nextCfg
+              ? `<div class="muted-text" style="font-size:0.74rem;margin-top:4px">下一階【${nextCfg.name}】：${nextCfg.description}</div>`
+              : `<div class="muted-text" style="font-size:0.74rem;margin-top:4px">${scfg.levels[3].description}</div>`
+          }
+        </div>
+        <div>${actionHtml}</div>
+      </div>
+    `;
+  });
+
+  body.innerHTML = `
+    <div class="tech-top-grid">
+      <div class="tech-stepper-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <div class="tech-lv-title">${cur.name}</div>
+          <span class="mono-num" style="font-size:0.78rem;color:var(--cyan)">
+            專精上限 ${specTierLabel(cur.max_spec_level)} ｜ 倍率超頻 +${cur.overclock_bonus_mult}
+          </span>
+        </div>
+        <div class="tech-stepper">${nodesHtml}</div>
+        <div class="muted-text" style="font-size:0.78rem">${cur.description}</div>
+      </div>
+      ${nextCardHtml}
+    </div>
+    <div style="font-size:0.83rem;font-weight:800;color:#d8b4fe;margin-bottom:8px">⚙️ 三大建築階梯專精樹</div>
+    <div class="spec-grid">${specsHtml}</div>
+  `;
+
+  const btn = document.getElementById("btn-upgrade-tech");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      apiPost("/api/action", { player_id: p.id, action: "tech" });
+    });
+  }
+
+  body.querySelectorAll(".btn-spec-up").forEach((sbtn) => {
+    sbtn.addEventListener("click", () => {
+      apiPost("/api/action", {
+        player_id: p.id,
+        action: "upgrade_spec",
+        btype: sbtn.dataset.btype,
+      });
+    });
+  });
+}
+
+function renderPreview() {
+  const pv = currentState.preview;
+  const warnBox = document.getElementById("preview-warnings");
+  const breakdown = document.getElementById("preview-breakdown");
+  if (!warnBox || !breakdown) return;
+
+  warnBox.innerHTML = "";
+  breakdown.innerHTML = "";
+
+  if (!pv) {
+    breakdown.innerHTML = `<div class="muted-text">等待行動中...</div>`;
+    return;
+  }
+
+  pv.warnings.forEach((w) => {
+    const div = document.createElement("div");
+    div.className = "warn-item";
+    div.textContent = w;
+    warnBox.appendChild(div);
+  });
+
+  const evImp = pv.event_impact;
+  const pctNotes = [];
+  if (evImp.factory_output_pct < 0) pctNotes.push(`廠${Math.round(evImp.factory_output_pct * 100)}%`);
+  if (evImp.farm_output_pct < 0) pctNotes.push(`農${Math.round(evImp.farm_output_pct * 100)}%`);
+  if (evImp.gen_output_pct < 0) pctNotes.push(`電${Math.round(evImp.gen_output_pct * 100)}%`);
+  const pctStr = pctNotes.length ? ` (${pctNotes.join(" ")})` : "";
+
+  const rows = [
+    ["🏭 工廠產出", pv.blackout ? "0 (跳電停工)" : `+${pv.factory_money_out} 金錢`, pv.blackout ? "pv-val-neg" : "pv-val-gold"],
+    ["🌱 農田產出", `+${pv.farm_food_out} 食物`, "pv-val-pos"],
+    ["⚡ 電廠產出", `+${pv.gen_power_out} 電力`, "pv-val-pos"],
+    ["🔧 建築維持費", `-${pv.non_factory_money_upkeep}金 / -${pv.factory_food_upkeep}糧 / -${pv.factory_power_upkeep}電`, "pv-val-neg"],
+    ["🍚 基礎生活耗糧", `-${pv.living_cost} 食物`, "pv-val-neg"],
+    [
+      "🌪️ 事件淨影響",
+      `${fmtSigned(evImp.money)}金 / ${fmtSigned(evImp.food)}糧 / ${fmtSigned(evImp.power)}電${pctStr}`,
+      evImp.money < 0 || evImp.food < 0 || evImp.power < 0 || pctStr ? "pv-val-neg" : "pv-val-pos",
+    ],
+  ];
+
+  if (pv.arbitrage_money > 0) {
+    rows.push(["⚡ 微電網套利", `+$${pv.arbitrage_money} (-${pv.arbitrage_power_used} 電)`, "pv-val-gold"]);
+  }
+  if (pv.food_arbitrage_money > 0) {
+    rows.push(["🌱 合成糧出口", `+$${pv.food_arbitrage_money} (-${pv.food_arbitrage_used} 糧)`, "pv-val-gold"]);
+  }
+
+  rows.forEach(([label, val, valCls]) => {
+    const r = document.createElement("div");
+    r.className = "pv-row";
+    r.innerHTML = `<span class="muted-text">${label}</span><span class="mono-num ${valCls}">${val}</span>`;
+    breakdown.appendChild(r);
+  });
+
+  const foodTileCls = pv.will_eliminate ? "danger" : pv.final_food <= 1 ? "warn" : "";
+  const moneyTileCls = pv.final_money < 0 ? "warn" : "";
+  const powerTileCls = pv.blackout ? "danger" : "";
+
+  const grid = document.createElement("div");
+  grid.className = "pv-final-grid";
+  grid.innerHTML = `
+    <div class="pv-tile ${moneyTileCls}">
+      <div class="pv-tile-label">預計金錢</div>
+      <div class="pv-tile-val mono-num" style="color:var(--gold)">💰 ${Math.max(0, pv.final_money)}</div>
+    </div>
+    <div class="pv-tile ${foodTileCls}">
+      <div class="pv-tile-label">預計食物</div>
+      <div class="pv-tile-val mono-num" style="color:${pv.will_eliminate ? "#ffd4dc" : "var(--emerald)"}">🥗 ${pv.final_food}</div>
+    </div>
+    <div class="pv-tile ${powerTileCls}">
+      <div class="pv-tile-label">預計電力</div>
+      <div class="pv-tile-val mono-num" style="color:var(--cyan)">⚡ ${pv.final_power}</div>
+    </div>
+  `;
+  breakdown.appendChild(grid);
+
+  if (btnCompEndTurn) {
+    const endLabel = pv.will_eliminate ? "⚠️ 糧食將歸零！確定結束回合？" : "⚡ 確認結束本回合並結算";
+    btnCompEndTurn.className = pv.will_eliminate ? "btn btn-danger-pulse btn-lg" : "btn btn-magenta btn-lg";
+    btnCompEndTurn.textContent = endLabel;
+    btnCompEndTurn.classList.toggle("hidden", currentState.phase !== "action");
+  }
+}
+
+function renderStandings() {
+  const list = document.getElementById("standings-list");
+  if (!list) return;
+  list.innerHTML = "";
+  const activeId = currentState.active_player_id;
+  const maxMoney = Math.max(1, ...currentState.standings.filter((s) => !s.eliminated).map((s) => s.money));
+  const medals = { 1: "🥇", 2: "🥈", 3: "🥉" };
+
+  currentState.standings.forEach((st) => {
+    const row = document.createElement("div");
+    row.className = `standing-row ${st.id === activeId ? "is-active" : ""} ${
+      st.eliminated ? "is-eliminated" : ""
+    }`;
+    const barPct = st.eliminated ? 0 : Math.min(100, Math.round((st.money / maxMoney) * 100));
+    row.style.setProperty("--bar-pct", `${barPct}%`);
+
+    const rankBadge = medals[st.rank] || `#${st.rank}`;
+    const tag = st.eliminated ? `💀 R${st.eliminated_round}淘汰` : `💰 ${st.money}`;
+    row.innerHTML = `
+      <div class="standing-left">
+        ${renderAvatarImg(st.avatar || st.persona, st.name, "avatar-md")}
+        <div>
+          <strong>${rankBadge} ${st.name}</strong>
+          <div class="muted-text mono-num" style="font-size:0.74rem">
+            科技 ${levelTierLabel(st.tech_level)} ｜ 專精 ${st.spec_total}/9 ｜ 建築 ${st.building_count} 座
+          </div>
+        </div>
+      </div>
+      <div class="mono-num" style="font-weight:800;color:var(--gold)">${tag}</div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function renderCommander() {
+  const box = document.getElementById("commander-card");
+  const p = currentState.active_player;
+  const pv = currentState.preview;
+  if (!box || !p) return;
+
+  const stEntry = (currentState.standings || []).find((s) => s.id === p.id);
+  const rankText = stEntry ? `第 ${stEntry.rank} 名` : "--";
+
+  let statusCls = "status-ok";
+  let statusText = "🟢 電網運作正常";
+  if (pv && pv.will_eliminate) {
+    statusCls = "status-danger";
+    statusText = "🚨 糧食警戒！結算將淘汰";
+  } else if (pv && pv.blackout) {
+    statusCls = "status-danger";
+    statusText = "⚡ 跳電警告！工廠將停工";
+  } else if (p.overclock_card) {
+    statusCls = "status-oc";
+    statusText = `⚡ 超頻中：${p.overclock_card.name}`;
+  } else if (p.counter_played) {
+    statusCls = "status-ok";
+    statusText = `🛡️ 已防禦：${p.counter_played.name}`;
+  }
+
+  const avUrl = personaAvatarUrl(p.avatar || p.persona);
+  box.innerHTML = `
+    <div class="comp-comms-frame">
+      <img id="comp-comms-avatar" src="${avUrl}" class="pixel-art comp-comms-img" alt="${p.name}" />
+      <div class="comp-comms-scanlines"></div>
+    </div>
+    <div class="commander-info">
+      <div class="commander-kicker">COMMS LINK // ONLINE</div>
+      <div class="commander-name">${p.name}</div>
+      <div class="commander-meta mono-num">目前 ${rankText} ｜ 主科技 ${levelTierLabel(p.tech_level)} ｜ 建築 ${p.buildings.length} 座</div>
+      <div class="commander-status ${statusCls}">${statusText}</div>
+    </div>
+  `;
+}
+
+function renderLogs() {
+  const box = document.getElementById("game-logs");
+  if (!box) return;
+  box.innerHTML = "";
+  const recent = [...currentState.logs].reverse().slice(0, 28);
+  recent.forEach((line) => {
+    const div = document.createElement("div");
+    const isHi = line.startsWith("===") || line.includes("淘汰") || line.includes("突破") || line.includes("災變");
+    div.className = `log-line ${isHi ? "highlight" : ""}`;
+    div.textContent = line;
+    box.appendChild(div);
+  });
+}
+
+function renderGameOver() {
+  const st = currentState.standings;
+  const winner = st[0];
+  document.getElementById("gameover-title").textContent =
+    winner && !winner.eliminated ? `🏆 優勝財團：${winner.name}！` : "💀 全員破產淘汰";
+  document.getElementById("gameover-subtitle").textContent =
+    winner && !winner.eliminated
+      ? `經過 ${currentState.round} 回合的能源與資本角逐，${winner.name} 以 ${winner.money} 金錢稱霸 NEON GRID！`
+      : "所有財團皆因糧食危機破產，無人稱霸霓虹電網。";
+
+  const podium = document.getElementById("gameover-podium");
+  podium.innerHTML = "";
+  st.forEach((item) => {
+    const div = document.createElement("div");
+    div.className = `podium-item ${item.rank === 1 ? "rank-1" : ""}`;
+    div.innerHTML = `
+      <div class="podium-left">
+        ${renderAvatarImg(item.avatar || item.persona, item.name, "avatar-lg")}
+        <div>
+          <strong>第 ${item.rank} 名：${item.name}</strong>
+          <div class="muted-text mono-num" style="font-size:0.8rem">
+            主科技 ${levelTierLabel(item.tech_level)} ｜ 專精總階 ${item.spec_total}/9 ｜ 建築 ${item.building_count} 座 ｜ ${
+      item.eliminated ? `第 ${item.eliminated_round} 回合淘汰` : "存活至終局"
+    }
+          </div>
+        </div>
+      </div>
+      <div class="mono-num" style="font-size:1.05rem;font-weight:800;color:var(--gold)">💰 ${item.money} 金錢</div>
+    `;
+    podium.appendChild(div);
+  });
+
+  gameoverModal.classList.remove("hidden");
+}
+
+async function triggerEndTurnWithFlip() {
+  if (!currentState || currentState.active_player_id === null || currentState.phase !== "action" || isEndingTurn) {
+    return;
+  }
+  isEndingTurn = true;
+  playSfx("calendar_flip");
+  closeHandDrawer();
+
+  const curRound = currentState.round;
+  const maxRounds = currentState.max_rounds;
+  const nextLabel = curRound >= maxRounds ? "FINAL SETTLEMENT" : `DAY ${String(curRound + 1).padStart(2, "0")}`;
+  if (dayTransText) {
+    dayTransText.textContent = `DAY ${String(curRound).padStart(2, "0")} ➔ ${nextLabel}`;
+  }
+  if (dayTransition) dayTransition.classList.remove("hidden");
+
+  try {
+    const waitMin = new Promise((resolve) => setTimeout(resolve, 320));
+    const req = apiPost("/api/end_turn", { player_id: currentState.active_player_id });
+    await Promise.all([waitMin, req]);
+  } finally {
+    if (dayTransition) dayTransition.classList.add("hidden");
+    isEndingTurn = false;
+  }
+}
+
+// ==========================================================================
+// 事件綁定與桌面實體物件互動
+// ==========================================================================
+
+document.querySelectorAll(".mode-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedMode = btn.dataset.mode;
+    const countGroup = document.getElementById("player-count-group");
+    if (selectedMode === "solo") {
+      countGroup.classList.add("hidden");
+    } else {
+      countGroup.classList.remove("hidden");
+    }
+  });
+});
+
+document.getElementById("btn-open-setup").addEventListener("click", () => {
+  playSfx("ui_click");
+  setupModal.classList.remove("hidden");
+});
+
+document.getElementById("btn-close-setup").addEventListener("click", () => {
+  playSfx("ui_click");
+  setupModal.classList.add("hidden");
+});
+
+btnResumeGame.addEventListener("click", () => {
+  playSfx("ui_click");
+  setupModal.classList.add("hidden");
+  startModal.classList.add("hidden");
+});
+
+document.querySelectorAll("#avatar-picker .avatar-choice").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#avatar-picker .avatar-choice").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    selectedAvatar = btn.dataset.avatar || "human";
+    const meta = AVATAR_META[selectedAvatar] || AVATAR_META.human;
+    const prevImg = document.getElementById("setup-preview-avatar");
+    const prevName = document.getElementById("setup-preview-name");
+    if (prevImg) {
+      prevImg.src = personaAvatarUrl(selectedAvatar);
+      prevImg.className = `pixel-art avatar-frame avatar-setup avatar-${selectedAvatar}`;
+    }
+    if (prevName) {
+      prevName.textContent = `${meta.label}（${meta.role}）`;
+    }
+  });
+});
+
+document.getElementById("btn-start-game").addEventListener("click", async () => {
+  playSfx("ui_click");
+  const count = Number(document.getElementById("input-player-count").value || 4);
+  const name = document.getElementById("input-human-name").value.trim() || "霓虹財團";
+  lastTurnKey = null;
+  activeDevice = "room";
+  closeHandDrawer();
+  setupModal.classList.add("hidden");
+  startModal.classList.add("hidden");
+  gameoverModal.classList.add("hidden");
+  await apiPost("/api/new", {
+    mode: selectedMode,
+    player_count: selectedMode === "solo" ? 1 : count,
+    human_name: name,
+    human_avatar: selectedAvatar,
+  });
+});
+
+// 桌面物件點擊進入裝置介面
+if (propTv) propTv.addEventListener("click", () => openDevice("tv"));
+if (propComputer) propComputer.addEventListener("click", () => openDevice("computer"));
+if (propDiorama) propDiorama.addEventListener("click", () => openDevice("diorama"));
+if (propHandDeck) propHandDeck.addEventListener("click", () => openHandDrawer());
+if (propCalendar) propCalendar.addEventListener("click", () => triggerEndTurnWithFlip());
+
+["prop-res-money", "prop-res-food", "prop-res-power"].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("click", () => openDevice("computer", "finance"));
+});
+
+// 裝置頂部返回與跨裝置跳轉
+document.getElementById("btn-tv-close").addEventListener("click", () => closeDevice());
+document.getElementById("btn-tv-to-shop").addEventListener("click", () => openDevice("computer", "shop"));
+document.getElementById("btn-event-open-shop").addEventListener("click", () => openDevice("computer", "shop"));
+document.getElementById("btn-tv-open-hand").addEventListener("click", () => openHandDrawer());
+
+document.getElementById("btn-comp-close").addEventListener("click", () => closeDevice());
+document.getElementById("btn-comp-close-top").addEventListener("click", () => closeDevice());
+document.getElementById("btn-comp-to-diorama").addEventListener("click", () => openDevice("diorama"));
+document.getElementById("btn-comp-to-tv").addEventListener("click", () => openDevice("tv"));
+
+document.getElementById("btn-dio-close").addEventListener("click", () => closeDevice());
+document.getElementById("btn-dio-to-tech").addEventListener("click", () => openDevice("computer", "tech"));
+document.getElementById("btn-dio-to-shop").addEventListener("click", () => openDevice("computer", "shop"));
+document.getElementById("btn-dio-open-hand").addEventListener("click", () => openHandDrawer());
+
+// 電腦側欄分頁切換
+document.querySelectorAll("#comp-tabs .comp-tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nextTab = btn.dataset.compTab || "shop";
+    if (nextTab !== activeCompTab) playSfx("tab_switch");
+    activeCompTab = nextTab;
+    applyCompTab();
+  });
+});
+
+if (btnCompEndTurn) {
+  btnCompEndTurn.addEventListener("click", () => {
+    openDevice("room");
+    triggerEndTurnWithFlip();
+  });
+}
+
+// 共用底部手牌抽屜關閉
+document.getElementById("btn-close-hand").addEventListener("click", () => closeHandDrawer());
+if (handDrawerBackdrop) {
+  handDrawerBackdrop.addEventListener("click", (e) => {
+    if (e.target === handDrawerBackdrop) closeHandDrawer();
+  });
+}
+
+document.getElementById("btn-refresh-shop").addEventListener("click", () => {
+  if (!currentState || currentState.active_player_id === null) return;
+  apiPost("/api/action", {
+    player_id: currentState.active_player_id,
+    action: "refresh_shop",
+  });
+});
+
+// 系統選單與規則／結算彈窗
+document.getElementById("btn-open-settings").addEventListener("click", () => {
+  playSfx("ui_click");
+  openSettingsModal();
+});
+document.getElementById("btn-close-settings").addEventListener("click", () => {
+  playSfx("ui_click");
+  closeSettingsModal();
+});
+if (settingsModal) {
+  settingsModal.addEventListener("click", (e) => {
+    if (e.target === settingsModal) closeSettingsModal();
+  });
+}
+
+document.getElementById("btn-open-new").addEventListener("click", () => {
+  playSfx("ui_click");
+  closeSettingsModal();
+  openTitleScreen();
+});
+
+document.getElementById("btn-open-rules").addEventListener("click", () => {
+  playSfx("ui_click");
+  closeSettingsModal();
+  rulesModal.classList.remove("hidden");
+});
+
+document.getElementById("btn-start-rules").addEventListener("click", () => {
+  playSfx("ui_click");
+  rulesModal.classList.remove("hidden");
+});
+
+document.getElementById("btn-close-rules").addEventListener("click", () => {
+  playSfx("ui_click");
+  rulesModal.classList.add("hidden");
+});
+
+document.getElementById("btn-gameover-review").addEventListener("click", () => {
+  playSfx("ui_click");
+  gameoverModal.classList.add("hidden");
+});
+
+document.getElementById("btn-play-again").addEventListener("click", () => {
+  playSfx("ui_click");
+  gameoverModal.classList.add("hidden");
+  openTitleScreen();
+});
+
+rulesModal.addEventListener("click", (e) => {
+  if (e.target === rulesModal) rulesModal.classList.add("hidden");
+});
+
+gameoverModal.addEventListener("click", (e) => {
+  if (e.target === gameoverModal) gameoverModal.classList.add("hidden");
+});
+
+setupModal.addEventListener("click", (e) => {
+  if (e.target === setupModal) setupModal.classList.add("hidden");
+});
+
+startModal.addEventListener("click", (e) => {
+  if ((e.target === startModal || e.target.classList.contains("title-stage")) && currentState && currentState.phase !== "idle") {
+    startModal.classList.add("hidden");
+  }
+});
+
+document.querySelectorAll("[data-inspect]").forEach((el) => {
+  el.addEventListener("mouseenter", () => {
+    setInspectHint(el.getAttribute("data-inspect") || "");
+    playSfx("hover_subtle");
+  });
+  el.addEventListener("focus", () => setInspectHint(el.getAttribute("data-inspect") || ""));
+  el.addEventListener("mouseleave", () => setInspectHint(""));
+  el.addEventListener("blur", () => setInspectHint(""));
+});
+
+function initAudioSettingsUi() {
+  const btnSfxMute = document.getElementById("btn-toggle-sfx-mute");
+  const sliderSfx = document.getElementById("slider-sfx-vol");
+  const valSfx = document.getElementById("val-sfx-vol");
+  const btnTestSfx = document.getElementById("btn-test-sfx");
+  const btnRainMute = document.getElementById("btn-toggle-rain-mute");
+  const sliderRain = document.getElementById("slider-rain-vol");
+  const valRain = document.getElementById("val-rain-vol");
+  const btnBgmMute = document.getElementById("btn-toggle-bgm-mute");
+  const sliderBgm = document.getElementById("slider-bgm-vol");
+  const valBgm = document.getElementById("val-bgm-vol");
+  const btnSetBgmPrev = document.getElementById("btn-settings-bgm-prev");
+  const btnSetBgmToggle = document.getElementById("btn-settings-bgm-toggle");
+  const btnSetBgmNext = document.getElementById("btn-settings-bgm-next");
+  if (!window.NeonAudio) return;
+
+  function syncUi() {
+    const st = window.NeonAudio.getSettings();
+    const sfxPct = Math.round(st.sfxVolume * 100);
+    const rainPct = Math.round(st.rainVolume * 100);
+    const bgmPct = Math.round((st.bgmVolume ?? 0.48) * 100);
+    if (sliderSfx) sliderSfx.value = String(sfxPct);
+    if (valSfx) valSfx.textContent = `${sfxPct}%`;
+    if (btnSfxMute) {
+      btnSfxMute.textContent = st.sfxMuted ? "🔇" : "🔊";
+      btnSfxMute.classList.toggle("is-muted", st.sfxMuted);
+    }
+    if (sliderRain) sliderRain.value = String(rainPct);
+    if (valRain) valRain.textContent = `${rainPct}%`;
+    if (btnRainMute) {
+      btnRainMute.textContent = st.rainMuted ? "🔇" : "🌧️";
+      btnRainMute.classList.toggle("is-muted", st.rainMuted);
+    }
+    if (sliderBgm) sliderBgm.value = String(bgmPct);
+    if (valBgm) valBgm.textContent = `${bgmPct}%`;
+    if (btnBgmMute) {
+      btnBgmMute.textContent = st.bgmMuted ? "🔇" : "🎵";
+      btnBgmMute.classList.toggle("is-muted", Boolean(st.bgmMuted));
+    }
+  }
+
+  if (btnSfxMute) {
+    btnSfxMute.addEventListener("click", () => {
+      const cur = window.NeonAudio.getSettings();
+      window.NeonAudio.setSfxMuted(!cur.sfxMuted);
+      syncUi();
+      if (cur.sfxMuted) playSfx("ui_click");
+    });
+  }
+  if (sliderSfx) {
+    sliderSfx.addEventListener("input", () => {
+      window.NeonAudio.setSfxVolume(Number(sliderSfx.value) / 100);
+      syncUi();
+    });
+  }
+  if (btnTestSfx) {
+    const testCycle = ["buy_card", "build", "tech_up", "calendar_flip"];
+    let testIdx = 0;
+    btnTestSfx.addEventListener("click", () => {
+      playSfx(testCycle[testIdx]);
+      testIdx = (testIdx + 1) % testCycle.length;
+    });
+  }
+  if (btnRainMute) {
+    btnRainMute.addEventListener("click", () => {
+      const cur = window.NeonAudio.getSettings();
+      window.NeonAudio.setRainMuted(!cur.rainMuted);
+      syncUi();
+    });
+  }
+  if (sliderRain) {
+    sliderRain.addEventListener("input", () => {
+      window.NeonAudio.setRainVolume(Number(sliderRain.value) / 100);
+      syncUi();
+    });
+  }
+  if (btnBgmMute) {
+    btnBgmMute.addEventListener("click", () => {
+      const cur = window.NeonAudio.getSettings();
+      window.NeonAudio.setBgmMuted(!cur.bgmMuted);
+      syncUi();
+    });
+  }
+  if (sliderBgm) {
+    sliderBgm.addEventListener("input", () => {
+      window.NeonAudio.setBgmVolume(Number(sliderBgm.value) / 100);
+      syncUi();
+    });
+  }
+  if (btnSetBgmPrev) {
+    btnSetBgmPrev.addEventListener("click", () => {
+      playSfx("ui_click");
+      window.NeonAudio.prevTrack();
+    });
+  }
+  if (btnSetBgmToggle) {
+    btnSetBgmToggle.addEventListener("click", () => {
+      playSfx("ui_click");
+      window.NeonAudio.toggleBgmPlay();
+    });
+  }
+  if (btnSetBgmNext) {
+    btnSetBgmNext.addEventListener("click", () => {
+      playSfx("ui_click");
+      window.NeonAudio.nextTrack();
+    });
+  }
+
+  syncUi();
+}
+
+function fmtSec(sec) {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function initJukeboxUi() {
+  if (!window.NeonAudio || typeof window.NeonAudio.onBgmChange !== "function") return;
+
+  const missingBanner = document.getElementById("jukebox-missing-banner");
+  const folderPathEl = document.getElementById("jukebox-folder-path");
+  const nowNumEl = document.getElementById("jukebox-now-num");
+  const nowTitleEl = document.getElementById("jukebox-now-title");
+  const nowBadgeEl = document.getElementById("jukebox-now-badge");
+  const fileMetaEl = document.getElementById("jukebox-file-meta");
+  const timeCurEl = document.getElementById("jukebox-time-cur");
+  const timeTotalEl = document.getElementById("jukebox-time-total");
+  const progressBar = document.getElementById("jukebox-progress-bar");
+  const progressFill = document.getElementById("jukebox-progress-fill");
+  const btnPrev = document.getElementById("btn-bgm-prev");
+  const btnToggle = document.getElementById("btn-bgm-toggle");
+  const btnNext = document.getElementById("btn-bgm-next");
+  const btnMode = document.getElementById("btn-bgm-mode");
+  const btnRescan = document.getElementById("btn-bgm-rescan");
+  const filtersWrap = document.getElementById("jukebox-filters");
+  const trackListEl = document.getElementById("jukebox-track-list");
+  const compPlayingDot = document.getElementById("comp-bgm-playing");
+  const settingsTitleEl = document.getElementById("settings-bgm-title");
+  const settingsToggleEl = document.getElementById("btn-settings-bgm-toggle");
+
+  let jbFilter = "featured";
+  let lastRenderedTrackId = null;
+  let lastRenderedFilter = null;
+  let lastRenderedPlaying = null;
+
+  const MODE_LABELS = {
+    order: "🔁 循序播放",
+    loop_one: "🔂 單曲循環",
+    shuffle: "🔀 隨機播放",
+  };
+
+  function renderTrackList(st) {
+    if (!trackListEl) return;
+    if (
+      lastRenderedTrackId === st.track?.id &&
+      lastRenderedFilter === jbFilter &&
+      lastRenderedPlaying === st.playing &&
+      trackListEl.children.length > 0
+    ) {
+      return;
+    }
+    lastRenderedTrackId = st.track?.id || null;
+    lastRenderedFilter = jbFilter;
+    lastRenderedPlaying = st.playing;
+
+    const indexed = (st.tracks || []).map((t, idx) => ({ track: t, idx }));
+    const filtered = indexed.filter(({ track }) => {
+      if (jbFilter === "featured") return track.featured;
+      if (jbFilter === "bonus") return track.category === "bonus";
+      return true;
+    });
+
+    trackListEl.innerHTML = "";
+    filtered.forEach(({ track, idx }) => {
+      const btn = document.createElement("button");
+      const active = idx === st.trackIndex;
+      btn.type = "button";
+      btn.className = `jukebox-track-row${active ? " is-active" : ""}`;
+
+      const left = document.createElement("div");
+      left.className = "jb-row-left";
+
+      const num = document.createElement("span");
+      num.className = "jb-row-num mono-num";
+      num.textContent = active && st.playing ? "♪" : String(idx + 1).padStart(2, "0");
+
+      const title = document.createElement("span");
+      title.className = "jb-row-title";
+      title.textContent = track.title;
+
+      left.appendChild(num);
+      left.appendChild(title);
+
+      if (track.featured) {
+        const tag = document.createElement("span");
+        tag.className = "jb-row-tag";
+        tag.textContent = "★ 精選";
+        left.appendChild(tag);
+      } else if (track.category === "bonus") {
+        const tag = document.createElement("span");
+        tag.className = "jb-row-tag is-bonus";
+        tag.textContent = "BONUS";
+        left.appendChild(tag);
+      }
+
+      const dur = document.createElement("span");
+      dur.className = "jb-row-dur mono-num";
+      dur.textContent = track.end !== null ? fmtSec(track.end - track.start) : "--:--";
+
+      btn.appendChild(left);
+      btn.appendChild(dur);
+      btn.addEventListener("click", () => {
+        playSfx("ui_click");
+        const ok = window.NeonAudio.playTrack(idx);
+        if (!ok) {
+          showToast("請先將音樂檔放入 web/assets/bgm/ 資料夾", "error");
+        }
+      });
+      trackListEl.appendChild(btn);
+    });
+  }
+
+  function renderJukebox(st) {
+    if (missingBanner) {
+      missingBanner.classList.toggle("hidden", st.available);
+      if (!st.available) {
+        const titleEl = missingBanner.querySelector(".jb-missing-title");
+        const descs = missingBanner.querySelectorAll(".jb-missing-desc");
+        if (st.cloudMode) {
+          if (titleEl) titleEl.textContent = "☁ 雲端展示版（精簡音訊模式）";
+          if (descs[0]) {
+            descs[0].textContent =
+              "為符合 GitHub 單檔容量與版權規範，線上部署版未附上大型原聲帶音檔；操作音效與雨夜環境音仍完整保留。";
+          }
+          if (descs[1]) {
+            descs[1].textContent =
+              "若於本機遊玩，將音檔放入上方資料夾並重新掃描即可啟用完整點唱機。";
+          }
+        } else {
+          if (titleEl) titleEl.textContent = "⚠ 尚未偵測到音樂檔";
+          if (descs[0]) {
+            descs[0].innerHTML =
+              "請將下載好的 VA-11 Hall-A 音檔（<code>.mp3</code> / <code>.m4a</code> / <code>.ogg</code> / <code>.webm</code> / <code>.opus</code> / <code>.wav</code>）直接放入：";
+          }
+          if (descs[1]) {
+            descs[1].textContent =
+              "免重新命名，放好後按上方「重新掃描音樂檔」即可立即播放與切歌。";
+          }
+        }
+      }
+    }
+    if (folderPathEl && st.folder) folderPathEl.textContent = st.folder;
+
+    if (nowNumEl) nowNumEl.textContent = `#${String(st.trackIndex + 1).padStart(2, "0")}`;
+    if (nowTitleEl) nowTitleEl.textContent = st.track ? st.track.title : "--";
+    if (nowBadgeEl) {
+      if (st.track?.featured) {
+        nowBadgeEl.textContent = "★ 精選";
+        nowBadgeEl.classList.remove("hidden");
+      } else if (st.track?.category === "bonus") {
+        nowBadgeEl.textContent = "BONUS";
+        nowBadgeEl.classList.remove("hidden");
+      } else {
+        nowBadgeEl.classList.add("hidden");
+      }
+    }
+
+    if (fileMetaEl) {
+      if (st.error) {
+        fileMetaEl.textContent = st.error;
+      } else if (st.available) {
+        fileMetaEl.textContent = `${st.filename} (${st.sizeMb.toFixed(1)} MB)`;
+      } else if (st.cloudMode) {
+        fileMetaEl.textContent = "線上版未附 BGM";
+      } else {
+        fileMetaEl.textContent = "尚未載入音檔";
+      }
+    }
+
+    if (timeCurEl) timeCurEl.textContent = fmtSec(st.elapsed);
+    if (timeTotalEl) timeTotalEl.textContent = st.duration > 0 ? fmtSec(st.duration) : "--:--";
+    if (progressFill) progressFill.style.width = `${(st.ratio * 100).toFixed(1)}%`;
+
+    if (btnToggle) btnToggle.textContent = st.playing ? "⏸ 暫停" : "▶ 播放";
+    if (btnMode) btnMode.textContent = MODE_LABELS[st.mode] || MODE_LABELS.order;
+    if (compPlayingDot) compPlayingDot.classList.toggle("hidden", !st.playing);
+
+    if (settingsTitleEl) {
+      if (st.available && st.track) {
+        settingsTitleEl.textContent = st.track.title;
+      } else if (st.cloudMode) {
+        settingsTitleEl.textContent = "線上版未附 BGM";
+      } else {
+        settingsTitleEl.textContent = "尚未放入音樂檔";
+      }
+    }
+    if (settingsToggleEl) {
+      settingsToggleEl.textContent = st.playing ? "⏸" : "▶";
+    }
+
+    renderTrackList(st);
+  }
+
+  if (btnPrev) btnPrev.addEventListener("click", () => { playSfx("ui_click"); window.NeonAudio.prevTrack(); });
+  if (btnNext) btnNext.addEventListener("click", () => { playSfx("ui_click"); window.NeonAudio.nextTrack(); });
+  if (btnToggle) {
+    btnToggle.addEventListener("click", () => {
+      playSfx("ui_click");
+      const cur = window.NeonAudio.getBgmState();
+      if (!cur.available) {
+        showToast("尚未偵測到音樂檔，請放入 web/assets/bgm/ 後重新掃描", "error");
+        return;
+      }
+      window.NeonAudio.toggleBgmPlay();
+    });
+  }
+  if (btnMode) {
+    btnMode.addEventListener("click", () => {
+      playSfx("tab_switch");
+      window.NeonAudio.setBgmMode();
+    });
+  }
+  if (btnRescan) {
+    btnRescan.addEventListener("click", async () => {
+      playSfx("ui_click");
+      const st = await window.NeonAudio.refreshBgmSource();
+      if (st.available) {
+        showToast(`已載入音樂檔：${st.filename} (${st.sizeMb.toFixed(1)} MB)`, "success");
+      } else {
+        showToast("資料夾內仍未找到支援的音訊檔", "error");
+      }
+    });
+  }
+  if (progressBar) {
+    progressBar.addEventListener("click", (e) => {
+      const rect = progressBar.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = (e.clientX - rect.left) / rect.width;
+      window.NeonAudio.seekTrackRatio(ratio);
+    });
+  }
+  if (filtersWrap) {
+    filtersWrap.querySelectorAll(".jukebox-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        playSfx("tab_switch");
+        filtersWrap.querySelectorAll(".jukebox-filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        jbFilter = btn.dataset.jbFilter || "featured";
+        renderTrackList(window.NeonAudio.getBgmState());
+      });
+    });
+  }
+
+  window.NeonAudio.onBgmChange(renderJukebox);
+}
+
+initAudioSettingsUi();
+initJukeboxUi();
+
+// 快捷鍵：Tab 開關電腦、Esc 逐層返回、1/2/3 從桌面快捷進入裝置
+document.addEventListener("keydown", (e) => {
+  const tag = (document.activeElement?.tagName || "").toUpperCase();
+  const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  const blockingModalOpen =
+    (settingsModal && !settingsModal.classList.contains("hidden")) ||
+    !rulesModal.classList.contains("hidden") ||
+    !gameoverModal.classList.contains("hidden") ||
+    !setupModal.classList.contains("hidden") ||
+    !startModal.classList.contains("hidden");
+
+  if (e.key === "Tab") {
+    if (currentState && currentState.phase === "action" && !blockingModalOpen && !isTyping) {
+      e.preventDefault();
+      if (activeDevice === "computer") {
+        closeDevice();
+      } else {
+        openDevice("computer");
+      }
+    }
+    return;
+  }
+
+  if (e.key === "Escape") {
+    if (settingsModal && !settingsModal.classList.contains("hidden")) {
+      closeSettingsModal();
+    } else if (!rulesModal.classList.contains("hidden")) {
+      rulesModal.classList.add("hidden");
+    } else if (!gameoverModal.classList.contains("hidden")) {
+      gameoverModal.classList.add("hidden");
+    } else if (!setupModal.classList.contains("hidden")) {
+      setupModal.classList.add("hidden");
+    } else if (!startModal.classList.contains("hidden") && currentState && currentState.phase !== "idle") {
+      startModal.classList.add("hidden");
+    } else if (handDrawerOpen) {
+      closeHandDrawer();
+    } else if (activeDevice !== "room") {
+      closeDevice();
+    }
+    return;
+  }
+
+  if (!blockingModalOpen && !isTyping && !handDrawerOpen && activeDevice === "room" && currentState?.phase === "action") {
+    if (e.key === "1") openDevice("tv");
+    else if (e.key === "2") openDevice("computer");
+    else if (e.key === "3") openDevice("diorama");
+  }
+});
+
+function initPixelRain() {
+  const canvas = document.getElementById("cyber-rain-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const W = 420;
+  const H = 140;
+  canvas.width = W;
+  canvas.height = H;
+
+  const drops = Array.from({ length: 96 }, (_, i) => {
+    const near = i % 3 === 0;
+    return {
+      x: Math.random() * W,
+      y: Math.random() * H,
+      len: near ? 7 + Math.random() * 5 : 4 + Math.random() * 4,
+      speed: near ? 2.6 + Math.random() * 1.1 : 1.4 + Math.random() * 0.8,
+      near,
+    };
+  });
+
+  const glints = Array.from({ length: 14 }, () => ({
+    x: Math.floor(Math.random() * W),
+    y: Math.floor(Math.random() * (H * 0.72)),
+    phase: Math.random() * Math.PI * 2,
+  }));
+
+  const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  let flashAlpha = 0;
+  let lastTick = 0;
+
+  function drawFrame(ts) {
+    if (!reduceMotion) {
+      requestAnimationFrame(drawFrame);
+    }
+    if (document.hidden) return;
+    if (ts - lastTick < 32) return;
+    lastTick = ts;
+
+    ctx.clearRect(0, 0, W, H);
+
+    const speedMult = bgMood === "gold" ? 1.45 : bgMood === "event" ? 1.15 : 1.0;
+
+    if (bgMood === "gold" && flashAlpha <= 0 && Math.random() < 0.004) {
+      flashAlpha = 0.16;
+    }
+    if (flashAlpha > 0.005) {
+      ctx.fillStyle = `rgba(255, 130, 165, ${flashAlpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H * 0.65);
+      flashAlpha *= 0.82;
+    }
+
+    for (let i = 0; i < drops.length; i++) {
+      const d = drops[i];
+      if (!reduceMotion) {
+        d.y += d.speed * speedMult;
+        d.x -= d.speed * 0.24 * speedMult;
+        if (d.y > H + 10) {
+          d.y = -d.len;
+          d.x = Math.random() * (W + 40);
+        }
+        if (d.x < -12) d.x += W + 24;
+      }
+
+      const x0 = Math.round(d.x);
+      const y0 = Math.round(d.y);
+      const dx = Math.round(d.len * 0.24);
+      const dy = Math.round(d.len);
+
+      if (bgMood === "gold") {
+        ctx.strokeStyle = d.near ? "rgba(255, 165, 190, 0.34)" : "rgba(155, 165, 225, 0.2)";
+      } else {
+        ctx.strokeStyle = d.near ? "rgba(120, 232, 255, 0.34)" : "rgba(125, 155, 225, 0.18)";
+      }
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0 - dx, y0 + dy);
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < glints.length; i++) {
+      const g = glints[i];
+      const pulse = 0.08 + 0.14 * Math.sin(ts * 0.002 + g.phase);
+      if (pulse > 0.05) {
+        ctx.fillStyle = `rgba(180, 240, 255, ${pulse.toFixed(2)})`;
+        ctx.fillRect(g.x, g.y, 1, 2);
+      }
+    }
+  }
+
+  if (reduceMotion) {
+    drawFrame(0);
+  } else {
+    requestAnimationFrame(drawFrame);
+  }
+}
+
+initPixelRain();
+fetchState();
