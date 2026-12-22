@@ -33,7 +33,7 @@
 
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --font-pixel: "Cubic 11", "Chakra Petch", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-  --font-tech: "Chakra Petch", "Cubic 11", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-tech: "Chakra Petch", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --font-display: "Orbitron", "Chakra Petch", "Noto Sans TC", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Noto Sans TC", monospace;
 }
@@ -5097,36 +5097,30 @@ body.bg-mood-gold .room-window-mood {
 
 .comp-tab-btn,
 .title-subtitle,
+.title-play-btn,
 .device-title,
 .tv-round-banner,
 .panel-header h2,
 .modal-header h2,
-.zone-header h3,
 .diff-header-bar h2,
 .diff-card-title,
-.btn-diff-confirm,
-.title-play-btn,
+.btn-diff-confirm {
+  font-family: var(--font-pixel);
+  font-synthesis: none;
+  letter-spacing: 0.04em;
+}
+
+.zone-header h3,
 .bldg-title,
 .tcg-title,
 .card-title,
 .tutorial-title,
 .chart-card-title,
 .commander-name,
-.tv-mini-title,
-.ev-plate-title,
 #cur-ev-name,
-#nxt-ev-name,
-.desk-corp-badge,
-.gear-btn,
-.settings-menu-list .btn,
-.btn-tv-back,
-.btn-comp-back,
-.btn-holo-back,
-.flow-step-title,
-.loop-node-main {
-  font-family: var(--font-pixel);
-  font-synthesis: none;
-  letter-spacing: 0.04em;
+#nxt-ev-name {
+  font-family: var(--font-tech);
+  letter-spacing: 0.02em;
 }
 
 .comp-tab-btn {
