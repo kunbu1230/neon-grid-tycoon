@@ -2848,7 +2848,7 @@ body.bg-mood-gold .room-window-mood {
   opacity: 1;
 }
 
-/* 熱區 1：左上壁掛新聞電視 */
+/* 熱區 1：左上壁掛新聞電視（像素級貼合曲面 CRT 玻璃發光與警示） */
 .prop-tv {
   left: 1.5%;
   top: 6.5%;
@@ -2857,60 +2857,79 @@ body.bg-mood-gold .room-window-mood {
   z-index: 8;
 }
 
+.tv-fx-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  z-index: 1;
+}
+
+.tv-lit-img {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.prop-tv:hover .tv-lit-img,
+.prop-tv:focus-visible .tv-lit-img {
+  opacity: 0.92;
+}
+
+.tv-alert-img {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.prop-tv.is-alert .tv-alert-img {
+  animation: tvFxAlertPulse 2.2s ease-in-out infinite;
+}
+
+.prop-tv.is-gold .tv-alert-img {
+  filter: hue-rotate(-34deg) saturate(1.45);
+  animation: tvFxGoldPulse 1.5s ease-in-out infinite;
+}
+
+.prop-tv.is-shielded .tv-alert-img {
+  opacity: 0;
+  animation: none;
+}
+
+@keyframes tvFxAlertPulse {
+  0%, 100% { opacity: 0.28; }
+  50% { opacity: 0.78; }
+}
+
+@keyframes tvFxGoldPulse {
+  0%, 100% { opacity: 0.42; }
+  50% { opacity: 0.95; }
+}
+
 .tv-mini-screen {
   position: absolute;
-  left: 41%;
-  top: 17%;
-  width: 46%;
-  height: 41.8%;
+  left: 45.8%;
+  top: 20.5%;
+  width: 40.5%;
+  height: 36.5%;
   z-index: 2;
-  padding: 4px 5px;
-  border-radius: 6px / 10px;
+  padding: 3px 5px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   text-align: left;
   overflow: hidden;
   pointer-events: none;
-  transform: skewY(3.2deg) rotate(0.8deg);
-  opacity: 0.86;
+  transform: perspective(360px) rotateY(-15deg) rotateZ(2.2deg) skewY(2.2deg);
+  transform-origin: center center;
+  opacity: 0.9;
   transition: opacity 0.16s ease;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 229, 255, 0.045) 0px,
-    rgba(0, 229, 255, 0.045) 1px,
-    transparent 1px,
-    transparent 3px
-  );
 }
 
 .prop-tv:hover .tv-mini-screen {
   opacity: 1;
-}
-
-.prop-tv.is-alert .tv-mini-screen {
-  box-shadow: inset 0 0 12px rgba(245, 183, 0, 0.24);
-  animation: tvAlertPulse 2.2s ease-in-out infinite;
-}
-
-.prop-tv.is-gold .tv-mini-screen {
-  box-shadow: inset 0 0 14px rgba(255, 77, 109, 0.36);
-  animation: tvGoldPulse 1.5s ease-in-out infinite;
-}
-
-.prop-tv.is-shielded .tv-mini-screen {
-  box-shadow: none;
-  animation: none;
-}
-
-@keyframes tvAlertPulse {
-  0%, 100% { box-shadow: inset 0 0 6px rgba(245, 183, 0, 0.14); }
-  50% { box-shadow: inset 0 0 16px rgba(245, 183, 0, 0.38); }
-}
-
-@keyframes tvGoldPulse {
-  0%, 100% { box-shadow: inset 0 0 8px rgba(255, 77, 109, 0.24); }
-  50% { box-shadow: inset 0 0 20px rgba(255, 77, 109, 0.56); }
 }
 
 .tv-mini-top {

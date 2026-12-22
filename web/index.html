@@ -47,10 +47,12 @@
           <div class="room-window-mood"></div>
         </div>
 
-        <!-- 熱區 1：左上壁掛新聞電視 -->
+        <!-- 熱區 1：左上壁掛新聞電視（像素級貼合曲面 CRT 玻璃遮罩） -->
         <button type="button" class="room-hotspot prop-tv" id="prop-tv"
           data-inspect="都市新聞電視 — 檢視本回合事件與部署防禦 [快捷鍵 1]"
           aria-label="都市新聞電視">
+          <img src="/assets/room/fx_tv_lit.png" class="pixel-art tv-fx-img tv-lit-img" alt="" aria-hidden="true" />
+          <img src="/assets/room/fx_tv_alert.png" class="pixel-art tv-fx-img tv-alert-img" alt="" aria-hidden="true" />
           <div class="tv-mini-screen" id="tv-mini-screen">
             <div class="tv-mini-top">
               <span class="tv-mini-live" id="tv-mini-live">LIVE</span>
@@ -60,7 +62,6 @@
             <div class="tv-mini-status" id="tv-mini-status">--</div>
             <div class="tv-mini-radar" id="tv-mini-radar">--</div>
           </div>
-          <span class="hs-corners" aria-hidden="true"></span>
         </button>
 
         <!-- 熱區 2：桌左企業終端電腦（hover 時像素級貼合曲面 CRT 亮起） -->
