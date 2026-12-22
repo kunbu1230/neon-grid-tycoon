@@ -22,6 +22,7 @@ from cards_data import (
     BUFF_CARDS,
     BUILDING_CONFIG,
     COUNTER_CARDS,
+    DIFFICULTY_CONFIG,
     EVENT_CARDS,
     LIVING_FOOD_BY_ROUND,
     MAX_ROUNDS,
@@ -128,6 +129,7 @@ class GameEngine:
     def __init__(self, seed: Optional[int] = None) -> None:
         self.rng = random.Random(seed)
         self.mode: str = "vs_ai"
+        self.difficulty: str = "normal"
         self.round: int = 1
         self.phase: str = "idle"  # idle | action | game_over
         self.players: List[Player] = []
@@ -148,6 +150,9 @@ class GameEngine:
             self._next_building_uid += 1
         return buildings
 
+    def get_difficulty_cfg(self) -> Dict[str, Any]:
+        return DIFFICULTY_CONFIG.get(self.difficulty, DIFFICULTY_CONFIG["normal"])
+
     def start_new_game(
         self,
         mode: str = "vs_ai",
@@ -156,11 +161,16 @@ class GameEngine:
         human_avatar: str = "human",
         ai_personas: Optional[List[Tuple[str, str]]] = None,
         seed: Optional[int] = None,
+        difficulty: str = "normal",
     ) -> None:
         if seed is not None:
             self.rng = random.Random(seed)
 
         self.mode = mode
+        self.difficulty = difficulty if difficulty in DIFFICULTY_CONFIG else "normal"
+        dcfg = self.get_difficulty_cfg()
+        h_start = dcfg["human_start"]
+        a_start = dcfg["ai_start"]
         self.round = 1
         self.players = []
         self.logs = []
@@ -191,6 +201,9 @@ class GameEngine:
                     is_ai=False,
                     persona="human",
                     avatar=chosen_human_avatar,
+                    money=h_start["money"],
+                    food=h_start["food"],
+                    power=h_start["power"],
                     buildings=self._create_initial_buildings(),
                 )
             )
@@ -205,6 +218,9 @@ class GameEngine:
                         is_ai=False,
                         persona="human",
                         avatar=pool[i % len(pool)],
+                        money=h_start["money"],
+                        food=h_start["food"],
+                        power=h_start["power"],
                         buildings=self._create_initial_buildings(),
                     )
                 )
@@ -219,6 +235,9 @@ class GameEngine:
                             is_ai=True,
                             persona=apersona,
                             avatar=ai_av,
+                            money=a_start["money"],
+                            food=a_start["food"],
+                            power=a_start["power"],
                             buildings=self._create_initial_buildings(),
                         )
                     )
@@ -230,6 +249,9 @@ class GameEngine:
                         is_ai=False,
                         persona="human",
                         avatar=chosen_human_avatar,
+                        money=h_start["money"],
+                        food=h_start["food"],
+                        power=h_start["power"],
                         buildings=self._create_initial_buildings(),
                     )
                 )
@@ -248,6 +270,9 @@ class GameEngine:
                             is_ai=True,
                             persona=apersona,
                             avatar=ai_av,
+                            money=a_start["money"],
+                            food=a_start["food"],
+                            power=a_start["power"],
                             buildings=self._create_initial_buildings(),
                         )
                     )
@@ -454,7 +479,8 @@ class GameEngine:
                 mult += rates["mid"]
             else:
                 mult += rates["late"]
-        return mult
+        diff_scale = float(self.get_difficulty_cfg().get("inflation_mult", 1.0))
+        return 1.0 + (mult - 1.0) * diff_scale
 
     def get_zone_surge_step(self, zone: str) -> int:
         return int(math.floor(SHOP_SURGE_STEP[zone] * self.get_inflation_mult(zone) + 0.5))
@@ -470,11 +496,14 @@ class GameEngine:
         return max(0, inflated + surge - discount)
 
     def get_refresh_cost(self, player: Player) -> int:
-        """應對區刷新費：前 SHOP_FREE_REFRESHES 次免費，之後 $2 -> $4 -> $8..."""
-        paid_idx = player.shop_refreshes_this_round - SHOP_FREE_REFRESHES
+        """應對區刷新費：依難度提供免費次數，之後按起跳價翻倍遞增。"""
+        dcfg = self.get_difficulty_cfg()
+        free_cnt = int(dcfg.get("free_refreshes", SHOP_FREE_REFRESHES))
+        base_cost = int(dcfg.get("refresh_base_cost", SHOP_REFRESH_BASE_COST))
+        paid_idx = player.shop_refreshes_this_round - free_cnt
         if paid_idx < 0:
             return 0
-        return SHOP_REFRESH_BASE_COST * (2 ** paid_idx)
+        return base_cost * (2 ** paid_idx)
 
     def buy_shop_card(self, player_id: int, shop_index: int) -> Tuple[bool, str]:
         ok, player, err = self._check_active_actor(player_id)
@@ -1096,8 +1125,10 @@ class GameEngine:
             factory_food_upkeep = 0
             factory_power_upkeep = 0
 
-        # 4. 生活消耗（生技 Lv.2 -1，方舟基因種子庫額外減免）
-        base_living_food = LIVING_FOOD_BY_ROUND.get(self.round, 4)
+        # 4. 生活消耗（依難度微調與封頂，生技專精 -1，方舟基因種子庫額外減免）
+        dcfg = self.get_difficulty_cfg()
+        raw_living = LIVING_FOOD_BY_ROUND.get(self.round, 4) + int(dcfg.get("living_food_delta", 0))
+        base_living_food = min(int(dcfg.get("living_food_cap", 6)), raw_living)
         if farm_spec >= 2:
             base_living_food = max(1, base_living_food - 1)
         base_living_food = max(1, base_living_food - player.living_discount)
@@ -1120,12 +1151,14 @@ class GameEngine:
             food_arbitrage_used = pairs * 2
             food_arbitrage_money = pairs * 3
 
+        ai_bonus_money = int(dcfg.get("ai_round_bonus_money", 0)) if player.is_ai else 0
         money_delta = (
             factory_money_out
             - non_factory_money_upkeep
             + ev_impact["money"]
             + arbitrage_money
             + food_arbitrage_money
+            + ai_bonus_money
         )
         food_delta = farm_food_out - factory_food_upkeep - living_cost + ev_impact["food"] - food_arbitrage_used
         power_delta = gen_power_out - factory_power_upkeep + ev_impact["power"] - arbitrage_power_used
@@ -1148,6 +1181,7 @@ class GameEngine:
         return {
             "factory_money_out": factory_money_out,
             "farm_food_out": farm_food_out,
+            "ai_bonus_money": ai_bonus_money,
             "gen_power_out": gen_power_out,
             "non_factory_money_upkeep": non_factory_money_upkeep,
             "factory_food_upkeep": factory_food_upkeep,
@@ -1364,6 +1398,8 @@ class GameEngine:
 
         return {
             "mode": self.mode,
+            "difficulty": self.difficulty,
+            "difficulty_meta": self.get_difficulty_cfg(),
             "round": self.round,
             "max_rounds": MAX_ROUNDS,
             "phase": self.phase,
@@ -1381,6 +1417,7 @@ class GameEngine:
                 "buildings": BUILDING_CONFIG,
                 "tech": TECH_CONFIG,
                 "spec_tech": SPEC_TECH_CONFIG,
+                "difficulties": DIFFICULTY_CONFIG,
                 "tier_labels": TIER_LABELS,
                 "attr_labels": ATTR_LABELS,
                 "living_food_by_round": LIVING_FOOD_BY_ROUND,

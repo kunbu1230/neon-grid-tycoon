@@ -531,7 +531,6 @@
             ▶ 開始遊戲
           </button>
           <div class="title-sub-actions">
-            <button type="button" class="btn btn-magenta" id="btn-start-tutorial">🎓 新手教學</button>
             <button type="button" class="btn btn-ghost" id="btn-start-rules">📘 規則說明</button>
             <button type="button" class="btn btn-ghost hidden" id="btn-resume-game">✕ 返回對局</button>
           </div>
@@ -617,7 +616,76 @@
 
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" id="btn-close-setup">← 返回封面</button>
-        <button type="button" class="btn btn-cyan btn-lg" id="btn-start-game">🚀 啟動電網，進入對局</button>
+        <button type="button" class="btn btn-cyan btn-lg" id="btn-to-difficulty">下一步：選擇難度 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 難度選擇彈窗（仿《深空當鋪》三欄對照排版） -->
+  <div class="modal-backdrop modal-backdrop-top hidden" id="difficulty-modal">
+    <div class="diff-modal-card" role="dialog" aria-modal="true" aria-label="選擇遊戲難度">
+      <div class="diff-header-row">
+        <div class="diff-header-bar">
+          <h2>難度</h2>
+        </div>
+        <button type="button" class="diff-close-btn" id="btn-diff-back-top" title="返回上一步" aria-label="返回上一步">&lt;</button>
+      </div>
+
+      <div class="diff-grid" id="diff-grid">
+        <button type="button" class="diff-card" data-difficulty="easy">
+          <div class="diff-card-title">政府補貼</div>
+          <div class="diff-card-sub">新手模式</div>
+          <div class="diff-card-divider"></div>
+          <ul class="diff-card-list">
+            <li>初始資源較寬裕（$18 金 / 8 糧 / 6 電）</li>
+            <li>商店回合通膨幅度較低（×0.7）</li>
+            <li>應對區每回合免費刷新 2 次</li>
+            <li>基礎生活耗糧上限鎖定為 4 單位</li>
+            <li>AI 財團採保守策略（減緩擴建與科技）</li>
+            <li>AI 不會發動高階倍率超頻爆發</li>
+          </ul>
+        </button>
+
+        <button type="button" class="diff-card active" data-difficulty="normal">
+          <div class="diff-card-title">市場競爭</div>
+          <div class="diff-card-sub">一般模式</div>
+          <div class="diff-card-divider"></div>
+          <ul class="diff-card-list">
+            <li>初始資源為標準水準（$14 金 / 6 糧 / 5 電）</li>
+            <li>商店回合通膨幅度為標準水準（×1.0）</li>
+            <li>應對區每回合免費刷新 1 次</li>
+            <li>基礎生活耗糧依標準遞增（2 → 6）</li>
+            <li>AI 財團採完整精算策略</li>
+            <li>所有財團立足點完全公平</li>
+          </ul>
+        </button>
+
+        <button type="button" class="diff-card" data-difficulty="hard">
+          <div class="diff-card-title">資本寒冬</div>
+          <div class="diff-card-sub">困難模式</div>
+          <div class="diff-card-divider"></div>
+          <ul class="diff-card-list">
+            <li>初始資源吃緊（$12 金 / 5 糧 / 4 電）</li>
+            <li>商店回合通膨幅度加劇（×1.3）</li>
+            <li>應對區付費刷新起跳價提高至 $3</li>
+            <li>基礎生活耗糧全階段 +1（最高 7 單位）</li>
+            <li>AI 財團開局享有資本優勢（$18 / 7 / 6）</li>
+            <li>AI 每回合額外獲得 +$2 資本利息且擴張更激進</li>
+          </ul>
+        </button>
+      </div>
+
+      <div class="diff-footer">
+        <div class="diff-options-bar">
+          <label class="diff-check-label">
+            <input type="checkbox" id="chk-skip-tutorial" />
+            <span>跳過新手引導</span>
+          </label>
+        </div>
+        <div class="diff-action-row">
+          <button type="button" class="btn btn-ghost diff-back-btn" id="btn-diff-back">← 返回上一步</button>
+          <button type="button" class="btn-diff-confirm" id="btn-start-game">繼續</button>
+        </div>
       </div>
     </div>
   </div>

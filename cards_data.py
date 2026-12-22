@@ -60,6 +60,76 @@ LIVING_FOOD_BY_ROUND = {
     13: 6, 14: 6, 15: 6,
 }
 
+# 遊戲難度設定（政府補貼 / 市場競爭 / 資本寒冬）
+DIFFICULTY_CONFIG = {
+    "easy": {
+        "id": "easy",
+        "title": "政府補貼",
+        "subtitle": "新手模式",
+        "human_start": {"money": 18, "food": 8, "power": 6},
+        "ai_start": {"money": 14, "food": 6, "power": 5},
+        "inflation_mult": 0.7,
+        "free_refreshes": 2,
+        "refresh_base_cost": 2,
+        "living_food_delta": 0,
+        "living_food_cap": 4,
+        "ai_round_bonus_money": 0,
+        "ai_level": "easy",
+        "bullets": [
+            "初始資源較寬裕（$18 金 / 8 糧 / 6 電）",
+            "商店回合通膨幅度較低（×0.7）",
+            "應對區每回合免費刷新 2 次",
+            "基礎生活耗糧上限鎖定為 4 單位",
+            "AI 財團採保守策略（減緩擴建與科技）",
+            "AI 不會發動高階倍率超頻爆發",
+        ],
+    },
+    "normal": {
+        "id": "normal",
+        "title": "市場競爭",
+        "subtitle": "一般模式",
+        "human_start": {"money": 14, "food": 6, "power": 5},
+        "ai_start": {"money": 14, "food": 6, "power": 5},
+        "inflation_mult": 1.0,
+        "free_refreshes": 1,
+        "refresh_base_cost": 2,
+        "living_food_delta": 0,
+        "living_food_cap": 6,
+        "ai_round_bonus_money": 0,
+        "ai_level": "normal",
+        "bullets": [
+            "初始資源為標準水準（$14 金 / 6 糧 / 5 電）",
+            "商店回合通膨幅度為標準水準（×1.0）",
+            "應對區每回合免費刷新 1 次",
+            "基礎生活耗糧依標準遞增（2 → 6）",
+            "AI 財團採完整精算策略",
+            "所有財團立足點完全公平",
+        ],
+    },
+    "hard": {
+        "id": "hard",
+        "title": "資本寒冬",
+        "subtitle": "困難模式",
+        "human_start": {"money": 12, "food": 5, "power": 4},
+        "ai_start": {"money": 18, "food": 7, "power": 6},
+        "inflation_mult": 1.3,
+        "free_refreshes": 1,
+        "refresh_base_cost": 3,
+        "living_food_delta": 1,
+        "living_food_cap": 7,
+        "ai_round_bonus_money": 2,
+        "ai_level": "hard",
+        "bullets": [
+            "初始資源吃緊（$12 金 / 5 糧 / 4 電）",
+            "商店回合通膨幅度加劇（×1.3）",
+            "應對區付費刷新起跳價提高至 $3",
+            "基礎生活耗糧全階段 +1（最高 7 單位）",
+            "AI 財團開局享有資本優勢（$18 / 7 / 6）",
+            "AI 每回合額外獲得 +$2 資本利息且擴張更激進",
+        ],
+    },
+}
+
 # 卡牌交易所（商店）設定 v7.0：分區商店
 #   🛡️ 應對區 3 格：可刷新（每回合第 1 次免費，之後 $2 -> $4 -> $8...），回合通膨較緩
 #   ⚡ 增益區 3 格：不可刷新，回合通膨較快（回收後期營運起來後的大量金錢）

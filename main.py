@@ -321,12 +321,14 @@ class NeonGridHandler(BaseHTTPRequestHandler):
                 player_count = int(data.get("player_count", 4))
                 human_name = str(data.get("human_name", "霓虹財團")).strip() or "霓虹財團"
                 human_avatar = str(data.get("human_avatar", "human")).strip() or "human"
+                difficulty = str(data.get("difficulty", "normal")).strip() or "normal"
                 try:
                     engine.start_new_game(
                         mode=mode,
                         player_count=player_count,
                         human_name=human_name,
                         human_avatar=human_avatar,
+                        difficulty=difficulty,
                     )
                 except ValueError as exc:
                     self._send_json({"ok": False, "message": str(exc)}, status=400)

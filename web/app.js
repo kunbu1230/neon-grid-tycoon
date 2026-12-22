@@ -74,6 +74,7 @@ const EVENT_ART_IDS = new Set([
 let currentState = null;
 let selectedMode = "vs_ai";
 let selectedAvatar = "human";
+let selectedDifficulty = "normal";
 let activeDevice = "room"; // "room" | "tv" | "computer" | "diorama"
 let activeCompTab = "shop"; // "shop" | "tech" | "finance" | "standings" | "logs"
 let handDrawerOpen = false;
@@ -111,6 +112,7 @@ const roomInspectBar = document.getElementById("room-inspect-bar");
 
 const startModal = document.getElementById("start-modal");
 const setupModal = document.getElementById("setup-modal");
+const difficultyModal = document.getElementById("difficulty-modal");
 const btnResumeGame = document.getElementById("btn-resume-game");
 const rulesModal = document.getElementById("rules-modal");
 const gameoverModal = document.getElementById("gameover-modal");
@@ -1540,13 +1542,15 @@ function renderCommander() {
   }
 
   const avUrl = personaAvatarUrl(p.avatar || p.persona);
+  const diffMeta = currentState.difficulty_meta;
+  const diffText = diffMeta ? `${diffMeta.title}` : "";
   box.innerHTML = `
     <div class="comp-comms-frame">
       <img id="comp-comms-avatar" src="${avUrl}" class="pixel-art comp-comms-img" alt="${p.name}" />
       <div class="comp-comms-scanlines"></div>
     </div>
     <div class="commander-info">
-      <div class="commander-kicker">COMMS LINK // ONLINE</div>
+      <div class="commander-kicker">COMMS LINK // ${diffText || "ONLINE"}</div>
       <div class="commander-name">${p.name}</div>
       <div class="commander-meta mono-num">目前 ${rankText} ｜ 主科技 ${levelTierLabel(p.tech_level)} ｜ 建築 ${p.buildings.length} 座</div>
       <div class="commander-status ${statusCls}">${statusText}</div>
@@ -1681,13 +1685,48 @@ document.querySelectorAll("#avatar-picker .avatar-choice").forEach((btn) => {
   });
 });
 
+function syncDifficultyCards() {
+  document.querySelectorAll("#diff-grid .diff-card").forEach((card) => {
+    card.classList.toggle("active", card.dataset.difficulty === selectedDifficulty);
+  });
+}
+
+document.querySelectorAll("#diff-grid .diff-card").forEach((card) => {
+  card.addEventListener("click", () => {
+    const nextDiff = card.dataset.difficulty || "normal";
+    if (nextDiff !== selectedDifficulty) playSfx("tab_switch");
+    selectedDifficulty = nextDiff;
+    syncDifficultyCards();
+  });
+});
+
+document.getElementById("btn-to-difficulty").addEventListener("click", () => {
+  playSfx("ui_click");
+  setupModal.classList.add("hidden");
+  syncDifficultyCards();
+  const chkSkip = document.getElementById("chk-skip-tutorial");
+  if (chkSkip) chkSkip.checked = hasCompletedTutorial();
+  if (difficultyModal) difficultyModal.classList.remove("hidden");
+});
+
+function backToSetupFromDifficulty() {
+  playSfx("ui_click");
+  if (difficultyModal) difficultyModal.classList.add("hidden");
+  setupModal.classList.remove("hidden");
+}
+
+document.getElementById("btn-diff-back").addEventListener("click", backToSetupFromDifficulty);
+document.getElementById("btn-diff-back-top").addEventListener("click", backToSetupFromDifficulty);
+
 document.getElementById("btn-start-game").addEventListener("click", async () => {
   playSfx("ui_click");
   const count = Number(document.getElementById("input-player-count").value || 4);
   const name = document.getElementById("input-human-name").value.trim() || "霓虹財團";
+  const skipTut = Boolean(document.getElementById("chk-skip-tutorial")?.checked);
   lastTurnKey = null;
   activeDevice = "room";
   closeHandDrawer();
+  if (difficultyModal) difficultyModal.classList.add("hidden");
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
   gameoverModal.classList.add("hidden");
@@ -1696,9 +1735,14 @@ document.getElementById("btn-start-game").addEventListener("click", async () => 
     player_count: selectedMode === "solo" ? 1 : count,
     human_name: name,
     human_avatar: selectedAvatar,
+    difficulty: selectedDifficulty,
   });
-  if (currentState && currentState.phase === "action" && typeof maybeAutoStartTutorial === "function") {
-    maybeAutoStartTutorial();
+  if (currentState && currentState.phase === "action") {
+    if (skipTut) {
+      closeTutorial(true);
+    } else if (typeof startTutorial === "function") {
+      startTutorial(0);
+    }
   }
 });
 
@@ -2505,7 +2549,6 @@ function checkTutorialRound2() {
 }
 
 function initTutorialUi() {
-  const btnStartTut = document.getElementById("btn-start-tutorial");
   const btnReplayTut = document.getElementById("btn-replay-tutorial");
   const btnSkip = document.getElementById("btn-tutorial-skip");
   const btnPrev = document.getElementById("btn-tutorial-prev");
@@ -2515,6 +2558,7 @@ function initTutorialUi() {
     lastTurnKey = null;
     activeDevice = "room";
     closeHandDrawer();
+    if (difficultyModal) difficultyModal.classList.add("hidden");
     setupModal.classList.add("hidden");
     startModal.classList.add("hidden");
     gameoverModal.classList.add("hidden");
@@ -2523,18 +2567,13 @@ function initTutorialUi() {
       player_count: 1,
       human_name: "實習指揮官",
       human_avatar: selectedAvatar,
+      difficulty: "easy",
     });
     if (currentState && currentState.phase === "action") {
       startTutorial(0);
     }
   }
 
-  if (btnStartTut) {
-    btnStartTut.addEventListener("click", () => {
-      playSfx("ui_click");
-      launchSoloTutorialGame();
-    });
-  }
   if (btnReplayTut) {
     btnReplayTut.addEventListener("click", () => {
       playSfx("ui_click");
@@ -2599,6 +2638,7 @@ document.addEventListener("keydown", (e) => {
     (settingsModal && !settingsModal.classList.contains("hidden")) ||
     !rulesModal.classList.contains("hidden") ||
     !gameoverModal.classList.contains("hidden") ||
+    (difficultyModal && !difficultyModal.classList.contains("hidden")) ||
     !setupModal.classList.contains("hidden") ||
     !startModal.classList.contains("hidden");
 
@@ -2623,6 +2663,8 @@ document.addEventListener("keydown", (e) => {
       rulesModal.classList.add("hidden");
     } else if (!gameoverModal.classList.contains("hidden")) {
       gameoverModal.classList.add("hidden");
+    } else if (difficultyModal && !difficultyModal.classList.contains("hidden")) {
+      backToSetupFromDifficulty();
     } else if (!setupModal.classList.contains("hidden")) {
       setupModal.classList.add("hidden");
     } else if (!startModal.classList.contains("hidden") && currentState && currentState.phase !== "idle") {

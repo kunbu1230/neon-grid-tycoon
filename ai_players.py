@@ -164,22 +164,24 @@ def _counter_zone_has_good(engine: "GameEngine", player: "Player") -> bool:
     )
 
 
-def _ai_shop_turn(engine: "GameEngine", player: "Player") -> None:
+def _ai_shop_turn(engine: "GameEngine", player: "Player", ai_lv: str = "normal") -> None:
     """AI 在分區商店採購：應對區可用免費刷新找卡，緊急時再付費刷新一次；增益區不可刷新。"""
     if player.persona != "factory_spammer" and engine.round < MAX_ROUNDS:
         # 免費刷新：應對區沒有本回合/下回合用得上的卡就刷
         if engine.get_refresh_cost(player) == 0 and not _counter_zone_has_good(engine, player):
             engine.refresh_shop(player.id)
-        # 面對銀/金災變仍沒對應應對卡，允許以 <= $4 的代價再刷一次
+        # 面對銀/金災變仍沒對應應對卡，允許以 <= $4 的代價再刷一次（新手難度不做付費刷新）
         if (
-            _needs_counter_urgently(engine, player)
+            ai_lv != "easy"
+            and _needs_counter_urgently(engine, player)
             and not _counter_zone_has_good(engine, player)
             and 0 < engine.get_refresh_cost(player) <= 4
             and player.money >= 12
         ):
             engine.refresh_shop(player.id)
 
-    for _ in range(3):
+    max_buys = 1 if ai_lv == "easy" else 3
+    for _ in range(max_buys):
         best_idx = -1
         best_net = 1.0
         for idx, slot in enumerate(player.shop_cards):
@@ -478,12 +480,15 @@ def _pick_best_building_action(engine: "GameEngine", player: "Player") -> bool:
     return _fallback_support()
 
 
-def _try_play_overclock_card(engine: "GameEngine", player: "Player") -> None:
+def _try_play_overclock_card(engine: "GameEngine", player: "Player", ai_lv: str = "normal") -> None:
     """從手牌挑出一張效益最佳且安全（不致餓死或跳電）的超頻增益卡打出。"""
     if player.overclock_card is not None:
         return
 
     buffs = [(i, c) for i, c in enumerate(player.hand) if c["card_type"] == "buff"]
+    if ai_lv == "easy":
+        # 新手難度 AI 不發動銀/金倍率超頻爆發
+        buffs = [(i, c) for i, c in buffs if c.get("oc_mode") != "mult"]
     if not buffs:
         return
 
@@ -582,33 +587,38 @@ def _try_early_factory(engine: "GameEngine", player: "Player") -> None:
 
 
 def take_action_turn(engine: "GameEngine", player: "Player") -> None:
-    """執行 AI 玩家一整回合的經營階段決策（先確保建設與科技引擎，再用餘裕採購商店卡牌）。"""
+    """執行 AI 玩家一整回合的經營階段決策（依難度調整積極度與超頻上限）。"""
     if player.eliminated:
         return
 
+    ai_lv = engine.get_difficulty_cfg().get("ai_level", "normal")
+
     # 1. 先打出手上可立即防禦本回合事件的應對卡
     _try_play_counter(engine, player)
-    _try_early_factory(engine, player)
+    if not (ai_lv == "easy" and engine.round <= 2):
+        _try_early_factory(engine, player)
 
     # 2. 確保生存安全下先投資主科技與專精科技
     pv_now = engine.preview_settlement(player, engine.players)
     safe_now = not pv_now["will_eliminate"] and not pv_now["blackout"] and pv_now["final_food"] >= 2
 
-    if player.persona == "tech_energy" or (safe_now and player.tech_level < 4 and engine.round >= 2):
+    tech_round_gate = 4 if ai_lv == "easy" else 2
+    if player.persona == "tech_energy" or (safe_now and player.tech_level < 4 and engine.round >= tech_round_gate):
         _try_tech_upgrade(engine, player)
 
     _try_spec_tech_upgrade(engine, player)
 
     # 3. 擴張與升級建築
-    for _ in range(3):
+    build_loops = 1 if ai_lv == "easy" else (4 if ai_lv == "hard" else 3)
+    for _ in range(build_loops):
         if not _pick_best_building_action(engine, player):
             break
 
-    if not engine.preview_settlement(player, engine.players)["will_eliminate"]:
+    if ai_lv != "easy" and not engine.preview_settlement(player, engine.players)["will_eliminate"]:
         _try_tech_upgrade(engine, player)
         _try_spec_tech_upgrade(engine, player)
 
     # 4. 用剩餘資金採購當回合／下回合應對卡與高CP超頻卡，若買到同屬性應對卡立即防禦
-    _ai_shop_turn(engine, player)
+    _ai_shop_turn(engine, player, ai_lv=ai_lv)
     _try_play_counter(engine, player)
-    _try_play_overclock_card(engine, player)
+    _try_play_overclock_card(engine, player, ai_lv=ai_lv)
