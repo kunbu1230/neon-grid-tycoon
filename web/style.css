@@ -4064,6 +4064,125 @@ body.bg-mood-gold .room-window-mood {
 }
 
 /* ==========================================================================
+   實戰互動式新手引導（聚光燈＋提示卡）
+   ========================================================================== */
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.tutorial-dim-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(4, 6, 16, 0.72);
+  pointer-events: auto;
+}
+
+.tutorial-spotlight {
+  position: fixed;
+  z-index: 121;
+  pointer-events: none;
+  border: 2px solid var(--cyan);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 9999px rgba(4, 6, 16, 0.74),
+    0 0 18px rgba(0, 229, 255, 0.65),
+    inset 0 0 12px rgba(0, 229, 255, 0.25);
+  transition:
+    left 0.22s ease,
+    top 0.22s ease,
+    width 0.22s ease,
+    height 0.22s ease;
+}
+
+.tutorial-card {
+  position: fixed;
+  z-index: 122;
+  pointer-events: auto;
+  width: min(390px, calc(100vw - 24px));
+  padding: 14px 16px;
+  background: linear-gradient(155deg, rgba(12, 18, 34, 0.97), rgba(20, 10, 32, 0.96));
+  border: 2px solid var(--cyan);
+  border-radius: 3px;
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.78),
+    0 0 22px rgba(0, 229, 255, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-card.is-centered {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorial-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  padding: 2px 6px;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1px solid rgba(0, 229, 255, 0.38);
+  border-radius: 2px;
+}
+
+.tutorial-skip-btn {
+  padding: 3px 8px;
+  font-size: 0.74rem;
+}
+
+.tutorial-title {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.tutorial-body {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: rgba(226, 244, 255, 0.92);
+  white-space: pre-line;
+}
+
+.tutorial-tip {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: #ffd766;
+  background: rgba(48, 32, 8, 0.55);
+  border: 1px solid rgba(255, 193, 7, 0.42);
+  border-left: 3px solid #ffc107;
+  border-radius: 2px;
+  padding: 6px 8px;
+}
+
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.tutorial-actions #btn-tutorial-prev {
+  margin-right: auto;
+}
+
+/* ==========================================================================
    響應式斷點
    ========================================================================== */
 @media (max-width: 1180px) {

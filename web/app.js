@@ -349,6 +349,9 @@ function openDevice(device, compTab) {
   if (currentState && currentState.active_player) {
     renderHand();
   }
+  if (typeof onTutorialDeviceOpened === "function") {
+    onTutorialDeviceOpened(target);
+  }
 }
 
 function closeDevice() {
@@ -594,6 +597,7 @@ function renderAll() {
     activeDevice = "room";
     applyDeviceState();
     closeSettingsModal();
+    if (typeof closeTutorial === "function") closeTutorial(false);
     openTitleScreen();
     return;
   }
@@ -638,7 +642,10 @@ function renderAll() {
   renderHand();
 
   if (currentState.phase === "game_over") {
+    if (typeof closeTutorial === "function") closeTutorial(false);
     renderGameOver();
+  } else if (typeof checkTutorialRound2 === "function") {
+    checkTutorialRound2();
   }
 }
 
@@ -1690,6 +1697,9 @@ document.getElementById("btn-start-game").addEventListener("click", async () => 
     human_name: name,
     human_avatar: selectedAvatar,
   });
+  if (currentState && currentState.phase === "action" && typeof maybeAutoStartTutorial === "function") {
+    maybeAutoStartTutorial();
+  }
 });
 
 // 桌面物件點擊進入裝置介面
@@ -2187,8 +2197,399 @@ function initJukeboxUi() {
   window.NeonAudio.onBgmChange(renderJukebox);
 }
 
+// ==========================================================================
+// 實戰互動式新手引導（聚光燈＋提示卡）
+// ==========================================================================
+const TUTORIAL_STORAGE_KEY = "neon_grid_tutorial_done_v1";
+const TUTORIAL_STEPS = [
+  {
+    id: "welcome",
+    device: "room",
+    target: null,
+    title: "歡迎來到指揮官辦公室",
+    body: "這是一場 15 回合的能源商戰，目標是在終局持有最多金錢並避免破產。\n接下來用 1 分鐘帶你認識桌面 5 個互動裝置，不會修改你的對局規則。",
+    tip: "",
+    nextLabel: "開始導覽 →",
+    showPrev: false,
+  },
+  {
+    id: "resources",
+    device: "room",
+    target: ".desk-resources-rack",
+    title: "桌面三種核心資源",
+    body: "💰 金錢：用來買卡、蓋建築與升科技。\n🥗 糧食：結算時歸零會立刻破產淘汰。\n⚡ 電力：不足會導致合成工廠跳電停工。",
+    tip: "點擊桌上任一資源擺件，會直接跳到電腦的「損益試算」。",
+    nextLabel: "下一步 →",
+    showPrev: true,
+  },
+  {
+    id: "tv_prop",
+    device: "room",
+    target: "#prop-tv",
+    title: "左上：都市新聞電視",
+    body: "每回合第一步先看左上電視，掌握本回合的城市災變與下回合雷達預告。",
+    tip: "可直接點擊左上電視，或按「下一步」進去查看。",
+    nextLabel: "打開電視 →",
+    showPrev: true,
+  },
+  {
+    id: "tv_inside",
+    device: "tv",
+    target: "#current-event-panel",
+    title: "事件屬性與嚴格防禦",
+    body: "所有事件與應對卡分為「金錢／食物／電力」三屬性，只有同屬性應對卡能防禦該事件。\n下方雷達會提前預告下回合事件，方便提早囤牌。",
+    tip: "",
+    nextLabel: "下一步：打開電腦 →",
+    showPrev: true,
+  },
+  {
+    id: "comp_inside",
+    device: "computer",
+    compTab: "shop",
+    target: "#comp-tabs",
+    title: "左下：企業終端電腦",
+    body: "左側可切換各大系統：\n• 交易所：買應對卡與超頻增益卡（應對區每回合首刷免費）\n• 研發中心：升主科技與專精，解鎖更高階卡片與建築\n• 損益試算：結算前先看會不會餓死或跳電",
+    tip: "平時按鍵盤 Tab 也能快速開關電腦。",
+    nextLabel: "下一步：看全息沙盤 →",
+    showPrev: true,
+  },
+  {
+    id: "diorama_inside",
+    device: "diorama",
+    target: "#buildings-panel",
+    title: "右側：全息產業沙盤",
+    body: "這裡管理你的生產設施：合成工廠產金錢、水耕農田產糧食、發電機產電力。\n有閒錢時可以在此建造新設施或升級階級（鐵 → 銅 → 銀 → 金）。",
+    tip: "",
+    nextLabel: "下一步：回辦公桌 →",
+    showPrev: true,
+  },
+  {
+    id: "deck_prop",
+    device: "room",
+    target: "#prop-hand-deck",
+    title: "桌面：企業手牌盒",
+    body: "從交易所買來的卡牌都在這裡，手牌沒有張數上限。\n每回合除了打應對卡防禦外，還能打 1 張「超頻增益卡」讓建築產出暴衝。",
+    tip: "",
+    nextLabel: "下一步 →",
+    showPrev: true,
+  },
+  {
+    id: "calendar_prop",
+    device: "room",
+    target: "#prop-calendar",
+    title: "右下：翻頁日曆（結束回合）",
+    body: "本回合想買卡、防禦、蓋建築都可以先自由操作。\n準備好之後，點擊右下角的「翻頁日曆」就會結算並進入第 2 天！",
+    tip: "點「我先自由操作」會暫時收起提示；等你點日曆進入第 2 回合，會再跳出最後心法。",
+    nextLabel: "我先自由操作 →",
+    showPrev: true,
+  },
+  {
+    id: "round2_wrap",
+    device: "room",
+    target: null,
+    title: "✅ 首日結算完成！",
+    body: "記住核心節奏就不會手忙腳亂：\n① 先看電視防災與下回合預告\n② 進電腦看「損益試算」，確保糧食與電力安全\n③ 用超頻增益與科技慢慢滾雪球",
+    tip: "之後隨時可以從右上角 ⚙️ 系統選單點「重看新手引導」。",
+    nextLabel: "開始自由指揮！",
+    showPrev: false,
+  },
+];
+
+let tutorialActive = false;
+let tutorialStepIdx = 0;
+let tutorialWaitingRound2 = false;
+let tutorialInternalSwitch = false;
+let tutorialRafId = null;
+
+function hasCompletedTutorial() {
+  try {
+    return window.localStorage.getItem(TUTORIAL_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markTutorialCompleted() {
+  try {
+    window.localStorage.setItem(TUTORIAL_STORAGE_KEY, "1");
+  } catch {
+    // ignore storage failures
+  }
+}
+
+function getTutorialEls() {
+  return {
+    overlay: document.getElementById("tutorial-overlay"),
+    backdrop: document.getElementById("tutorial-dim-backdrop"),
+    spotlight: document.getElementById("tutorial-spotlight"),
+    card: document.getElementById("tutorial-card"),
+    badge: document.getElementById("tutorial-step-badge"),
+    title: document.getElementById("tutorial-title"),
+    body: document.getElementById("tutorial-body"),
+    tip: document.getElementById("tutorial-tip"),
+    prevBtn: document.getElementById("btn-tutorial-prev"),
+    nextBtn: document.getElementById("btn-tutorial-next"),
+  };
+}
+
+function hideTutorialOverlay() {
+  const { overlay, backdrop, spotlight } = getTutorialEls();
+  if (overlay) overlay.classList.add("hidden");
+  if (backdrop) backdrop.classList.add("hidden");
+  if (spotlight) spotlight.classList.add("hidden");
+}
+
+function closeTutorial(markDone = false) {
+  tutorialActive = false;
+  tutorialWaitingRound2 = false;
+  if (tutorialRafId !== null) {
+    cancelAnimationFrame(tutorialRafId);
+    tutorialRafId = null;
+  }
+  if (markDone) markTutorialCompleted();
+  hideTutorialOverlay();
+}
+
+function positionTutorialCard(targetRect) {
+  const { card } = getTutorialEls();
+  if (!card) return;
+  if (!targetRect) {
+    card.classList.add("is-centered");
+    card.style.left = "";
+    card.style.top = "";
+    return;
+  }
+  card.classList.remove("is-centered");
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const margin = 12;
+  const gap = 14;
+  const cw = Math.min(390, vw - margin * 2);
+  card.style.width = `${cw}px`;
+  const ch = card.offsetHeight || 210;
+
+  const spaceRight = vw - targetRect.right;
+  const spaceLeft = targetRect.left;
+  const spaceBottom = vh - targetRect.bottom;
+  const spaceTop = targetRect.top;
+
+  let left = margin;
+  let top = margin;
+  if (spaceRight >= cw + gap + margin) {
+    left = targetRect.right + gap;
+    top = targetRect.top + (targetRect.height - ch) / 2;
+  } else if (spaceLeft >= cw + gap + margin) {
+    left = targetRect.left - cw - gap;
+    top = targetRect.top + (targetRect.height - ch) / 2;
+  } else if (spaceBottom >= ch + gap + margin) {
+    left = targetRect.left + (targetRect.width - cw) / 2;
+    top = targetRect.bottom + gap;
+  } else if (spaceTop >= ch + gap + margin) {
+    left = targetRect.left + (targetRect.width - cw) / 2;
+    top = targetRect.top - ch - gap;
+  } else {
+    left = (vw - cw) / 2;
+    top = Math.max(margin, vh - ch - margin);
+  }
+
+  left = Math.max(margin, Math.min(vw - cw - margin, left));
+  top = Math.max(margin, Math.min(vh - ch - margin, top));
+  card.style.left = `${Math.round(left)}px`;
+  card.style.top = `${Math.round(top)}px`;
+}
+
+function positionTutorialStep() {
+  if (!tutorialActive) return;
+  const step = TUTORIAL_STEPS[tutorialStepIdx];
+  const els = getTutorialEls();
+  if (!step || !els.overlay || !els.card) return;
+
+  els.overlay.classList.remove("hidden");
+  if (els.badge) els.badge.textContent = `GUIDE // ${tutorialStepIdx + 1} / ${TUTORIAL_STEPS.length}`;
+  if (els.title) els.title.textContent = step.title;
+  if (els.body) els.body.textContent = step.body;
+  if (els.tip) {
+    els.tip.textContent = step.tip || "";
+    els.tip.classList.toggle("hidden", !step.tip);
+  }
+  if (els.prevBtn) els.prevBtn.classList.toggle("hidden", !step.showPrev);
+  if (els.nextBtn) els.nextBtn.textContent = step.nextLabel || "下一步 →";
+
+  const targetEl = step.target ? document.querySelector(step.target) : null;
+  if (!targetEl) {
+    if (els.spotlight) els.spotlight.classList.add("hidden");
+    if (els.backdrop) els.backdrop.classList.remove("hidden");
+    positionTutorialCard(null);
+    return;
+  }
+
+  const rect = targetEl.getBoundingClientRect();
+  if (rect.width < 4 || rect.height < 4) {
+    if (els.spotlight) els.spotlight.classList.add("hidden");
+    if (els.backdrop) els.backdrop.classList.remove("hidden");
+    positionTutorialCard(null);
+    return;
+  }
+
+  const pad = 6;
+  const left = Math.max(2, rect.left - pad);
+  const top = Math.max(2, rect.top - pad);
+  const right = Math.min(window.innerWidth - 2, rect.right + pad);
+  const bottom = Math.min(window.innerHeight - 2, rect.bottom + pad);
+  const paddedRect = { left, top, right, bottom, width: right - left, height: bottom - top };
+
+  if (els.backdrop) els.backdrop.classList.add("hidden");
+  if (els.spotlight) {
+    els.spotlight.classList.remove("hidden");
+    els.spotlight.style.left = `${Math.round(left)}px`;
+    els.spotlight.style.top = `${Math.round(top)}px`;
+    els.spotlight.style.width = `${Math.round(paddedRect.width)}px`;
+    els.spotlight.style.height = `${Math.round(paddedRect.height)}px`;
+  }
+  positionTutorialCard(paddedRect);
+}
+
+function goToTutorialStep(idx) {
+  const clamped = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, idx));
+  tutorialStepIdx = clamped;
+  tutorialActive = true;
+  tutorialWaitingRound2 = false;
+  const step = TUTORIAL_STEPS[clamped];
+
+  if (step.device && (activeDevice !== step.device || (step.device === "computer" && step.compTab && activeCompTab !== step.compTab))) {
+    tutorialInternalSwitch = true;
+    try {
+      openDevice(step.device, step.compTab);
+    } finally {
+      tutorialInternalSwitch = false;
+    }
+  } else if (step.device === "room") {
+    closeHandDrawer();
+  }
+
+  if (tutorialRafId !== null) cancelAnimationFrame(tutorialRafId);
+  tutorialRafId = requestAnimationFrame(() => {
+    tutorialRafId = requestAnimationFrame(() => {
+      tutorialRafId = null;
+      positionTutorialStep();
+    });
+  });
+}
+
+function startTutorial(stepIdx = 0) {
+  closeSettingsModal();
+  if (rulesModal) rulesModal.classList.add("hidden");
+  goToTutorialStep(stepIdx);
+}
+
+function maybeAutoStartTutorial() {
+  if (!hasCompletedTutorial()) {
+    startTutorial(0);
+  }
+}
+
+function onTutorialDeviceOpened(device) {
+  if (!tutorialActive || tutorialInternalSwitch) return;
+  const step = TUTORIAL_STEPS[tutorialStepIdx];
+  if (step && step.id === "tv_prop" && device === "tv") {
+    goToTutorialStep(3);
+  }
+}
+
+function checkTutorialRound2() {
+  if (!currentState || currentState.phase !== "action") return;
+  if (currentState.round >= 2 && (tutorialWaitingRound2 || (tutorialActive && tutorialStepIdx === 7))) {
+    tutorialWaitingRound2 = false;
+    goToTutorialStep(8);
+  }
+}
+
+function initTutorialUi() {
+  const btnStartTut = document.getElementById("btn-start-tutorial");
+  const btnReplayTut = document.getElementById("btn-replay-tutorial");
+  const btnSkip = document.getElementById("btn-tutorial-skip");
+  const btnPrev = document.getElementById("btn-tutorial-prev");
+  const btnNext = document.getElementById("btn-tutorial-next");
+
+  async function launchSoloTutorialGame() {
+    lastTurnKey = null;
+    activeDevice = "room";
+    closeHandDrawer();
+    setupModal.classList.add("hidden");
+    startModal.classList.add("hidden");
+    gameoverModal.classList.add("hidden");
+    await apiPost("/api/new", {
+      mode: "solo",
+      player_count: 1,
+      human_name: "實習指揮官",
+      human_avatar: selectedAvatar,
+    });
+    if (currentState && currentState.phase === "action") {
+      startTutorial(0);
+    }
+  }
+
+  if (btnStartTut) {
+    btnStartTut.addEventListener("click", () => {
+      playSfx("ui_click");
+      launchSoloTutorialGame();
+    });
+  }
+  if (btnReplayTut) {
+    btnReplayTut.addEventListener("click", () => {
+      playSfx("ui_click");
+      closeSettingsModal();
+      if (currentState && currentState.phase === "action") {
+        startTutorial(0);
+      } else {
+        launchSoloTutorialGame();
+      }
+    });
+  }
+  if (btnSkip) {
+    btnSkip.addEventListener("click", () => {
+      playSfx("ui_click");
+      closeTutorial(true);
+    });
+  }
+  if (btnPrev) {
+    btnPrev.addEventListener("click", () => {
+      playSfx("ui_click");
+      goToTutorialStep(tutorialStepIdx - 1);
+    });
+  }
+  if (btnNext) {
+    btnNext.addEventListener("click", () => {
+      playSfx("ui_click");
+      const step = TUTORIAL_STEPS[tutorialStepIdx];
+      if (!step) {
+        closeTutorial(true);
+        return;
+      }
+      if (step.id === "calendar_prop") {
+        tutorialActive = false;
+        tutorialWaitingRound2 = true;
+        hideTutorialOverlay();
+        showToast("準備好後，點擊右下角【翻頁日曆】進入第 2 天！", "info");
+        return;
+      }
+      if (tutorialStepIdx >= TUTORIAL_STEPS.length - 1) {
+        closeTutorial(true);
+        showToast("新手引導已完成，祝指揮順利！", "success");
+        return;
+      }
+      goToTutorialStep(tutorialStepIdx + 1);
+    });
+  }
+
+  window.addEventListener("resize", () => {
+    if (tutorialActive) positionTutorialStep();
+  });
+}
+
 initAudioSettingsUi();
 initJukeboxUi();
+initTutorialUi();
 
 // 快捷鍵：Tab 開關電腦、Esc 逐層返回、1/2/3 從桌面快捷進入裝置
 document.addEventListener("keydown", (e) => {
@@ -2214,7 +2615,9 @@ document.addEventListener("keydown", (e) => {
   }
 
   if (e.key === "Escape") {
-    if (settingsModal && !settingsModal.classList.contains("hidden")) {
+    if (tutorialActive) {
+      closeTutorial(true);
+    } else if (settingsModal && !settingsModal.classList.contains("hidden")) {
       closeSettingsModal();
     } else if (!rulesModal.classList.contains("hidden")) {
       rulesModal.classList.add("hidden");
