@@ -4064,8 +4064,92 @@ body.bg-mood-gold .room-window-mood {
 }
 
 /* ==========================================================================
-   實戰互動式新手引導（聚光燈＋提示卡）
+   實戰互動式新手引導（聚光燈＋提示卡）＋ 首兩回合建議流程條
    ========================================================================== */
+.desk-checklist {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: rgba(8, 12, 24, 0.86);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+  border-radius: 3px;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  max-width: calc(100% - 280px);
+}
+
+.desk-chk-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--cyan);
+  padding-right: 6px;
+  border-right: 1px solid rgba(0, 229, 255, 0.25);
+}
+
+.desk-chk-item {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #d8f2ff;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.desk-chk-item:hover {
+  background: rgba(0, 229, 255, 0.12);
+  border-color: rgba(0, 229, 255, 0.42);
+}
+
+.desk-chk-item.is-done {
+  color: #7effc6;
+  background: rgba(16, 232, 138, 0.12);
+  border-color: rgba(16, 232, 138, 0.35);
+}
+
+.desk-chk-box {
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.desk-chk-sep {
+  color: rgba(140, 200, 225, 0.45);
+  font-size: 0.85rem;
+}
+
+.desk-chk-close {
+  cursor: pointer;
+  margin-left: 2px;
+  padding: 2px 4px;
+  font-size: 0.78rem;
+  color: rgba(200, 220, 235, 0.65);
+  background: transparent;
+  border: none;
+}
+
+.desk-chk-close:hover {
+  color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  .desk-checklist {
+    display: none;
+  }
+}
+
 .tutorial-overlay {
   position: fixed;
   inset: 0;

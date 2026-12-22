@@ -121,6 +121,26 @@
           <span class="hs-corners" aria-hidden="true"></span>
         </button>
 
+        <!-- 首兩回合新手待辦提示條（第 3 回合自動隱藏，可隨時關閉） -->
+        <div class="desk-checklist hidden" id="desk-checklist" role="region" aria-label="本回合建議步驟">
+          <span class="desk-chk-label mono-num" id="desk-chk-day">DAY 01 建議流程</span>
+          <button type="button" class="desk-chk-item" id="chk-step-tv">
+            <span class="desk-chk-box">☐</span>
+            <span>看電視防災</span>
+          </button>
+          <span class="desk-chk-sep" aria-hidden="true">›</span>
+          <button type="button" class="desk-chk-item" id="chk-step-comp">
+            <span class="desk-chk-box">☐</span>
+            <span>電腦採購/損益</span>
+          </button>
+          <span class="desk-chk-sep" aria-hidden="true">›</span>
+          <button type="button" class="desk-chk-item" id="chk-step-cal">
+            <span class="desk-chk-box">☐</span>
+            <span>點日曆結算</span>
+          </button>
+          <button type="button" class="desk-chk-close" id="btn-dismiss-checklist" title="關閉建議流程" aria-label="關閉建議流程">✕</button>
+        </div>
+
         <!-- 底部極簡冒險遊戲風格檢視提示條（hover 時安靜淡入） -->
         <div class="room-inspect-bar" id="room-inspect-bar" aria-live="polite"></div>
       </div>
@@ -797,7 +817,7 @@
     <div class="tutorial-spotlight hidden" id="tutorial-spotlight" aria-hidden="true"></div>
     <div class="tutorial-card" id="tutorial-card" role="dialog" aria-label="新手引導">
       <div class="tutorial-head">
-        <span class="tutorial-kicker mono-num" id="tutorial-step-badge">GUIDE // 1 / 9</span>
+        <span class="tutorial-kicker mono-num" id="tutorial-step-badge">GUIDE // 1 / 11</span>
         <button type="button" class="btn btn-ghost btn-sm tutorial-skip-btn" id="btn-tutorial-skip">跳過引導</button>
       </div>
       <h3 class="tutorial-title" id="tutorial-title">--</h3>
