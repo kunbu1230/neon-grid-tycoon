@@ -1,11 +1,3 @@
-@font-face {
-  font-family: "Cubic 11";
-  src: url("/assets/fonts/Cubic_11.woff2") format("woff2");
-  font-weight: 400 900;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
   --bg-dark: #090614;
   --bg-panel: rgba(18, 13, 34, 0.94);
@@ -32,7 +24,6 @@
   --gold-tier: #ffd24d;
 
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-pixel: "Cubic 11", "Chakra Petch", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   --font-tech: "Chakra Petch", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
   --font-display: "Orbitron", "Chakra Petch", "Noto Sans TC", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Noto Sans TC", monospace;
@@ -5105,8 +5096,8 @@ body.bg-mood-gold .room-window-mood {
 .diff-header-bar h2,
 .diff-card-title,
 .btn-diff-confirm {
-  font-family: var(--font-pixel);
-  font-synthesis: none;
+  font-family: var(--font-tech);
+  font-weight: 800;
   letter-spacing: 0.04em;
 }
 
@@ -5124,8 +5115,8 @@ body.bg-mood-gold .room-window-mood {
 }
 
 .comp-tab-btn {
-  font-size: 1.02rem;
-  letter-spacing: 0.05em;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
 }
 
 .title-desc,
