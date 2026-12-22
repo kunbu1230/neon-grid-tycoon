@@ -22,6 +22,11 @@
   --bronze: #d98840;
   --silver: #d9e8fa;
   --gold-tier: #ffd24d;
+
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-tech: "Chakra Petch", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-display: "Orbitron", "Chakra Petch", "Noto Sans TC", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Noto Sans TC", monospace;
 }
 
 * {
@@ -50,12 +55,15 @@
 }
 
 body {
-  font-family: "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+  font-family: var(--font-body);
   background-color: var(--bg-dark);
   color: var(--text);
   min-height: 100vh;
   overflow-x: hidden;
-  line-height: 1.48;
+  line-height: 1.54;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 @media (min-width: 901px) {
@@ -66,7 +74,7 @@ body {
 }
 
 .mono-num {
-  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3867,9 +3875,10 @@ body.bg-mood-gold .room-window-mood {
   border: 2px solid #090710;
   background: rgba(14, 24, 34, 0.9);
   color: #a8c7d4;
-  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "Microsoft JhengHei", monospace;
+  font-family: var(--font-tech);
   font-size: 0.98rem;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   box-shadow: inset 1px 1px 0 rgba(120, 220, 230, 0.14);
   transition: background 0.12s ease, color 0.12s ease;
 }
@@ -5024,48 +5033,7 @@ body.bg-mood-gold .room-window-mood {
     width: 100vw;
     height: calc(100vw * 9 / 16);
   }
-  .comp-topbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 8px 14px;
-  background: linear-gradient(90deg, #0b2430 0%, #101e33 55%, #0c1324 100%);
-  border-bottom: 2px solid #07060f;
-}
-
-.btn-comp-back {
-  background: rgba(0, 229, 255, 0.18);
-  color: #bffaff;
-  border-color: rgba(0, 229, 255, 0.58);
-  padding: 7px 14px;
-  font-size: 0.88rem;
-  font-weight: 800;
-}
-
-.comp-os-pill {
-  font-size: 0.72rem;
-  font-weight: 900;
-  padding: 2px 8px;
-  border-radius: 2px;
-  background: rgba(56, 255, 162, 0.14);
-  color: #7effc6;
-  border: 1px solid rgba(56, 255, 162, 0.48);
-}
-
-.comp-win-tag {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 2px 7px;
-  color: #7effc6;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(56, 255, 162, 0.36);
-}
-
-.comp-os-desktop {
+  .comp-os-desktop {
     grid-template-columns: 1fr;
     overflow-y: auto;
   }
@@ -5088,48 +5056,66 @@ body.bg-mood-gold .room-window-mood {
     padding: 10px 12px;
   }
   .device-scroll-body,
-  .comp-topbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 8px 14px;
-  background: linear-gradient(90deg, #0b2430 0%, #101e33 55%, #0c1324 100%);
-  border-bottom: 2px solid #07060f;
-}
-
-.btn-comp-back {
-  background: rgba(0, 229, 255, 0.18);
-  color: #bffaff;
-  border-color: rgba(0, 229, 255, 0.58);
-  padding: 7px 14px;
-  font-size: 0.88rem;
-  font-weight: 800;
-}
-
-.comp-os-pill {
-  font-size: 0.72rem;
-  font-weight: 900;
-  padding: 2px 8px;
-  border-radius: 2px;
-  background: rgba(56, 255, 162, 0.14);
-  color: #7effc6;
-  border: 1px solid rgba(56, 255, 162, 0.48);
-}
-
-.comp-win-tag {
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 2px 7px;
-  color: #7effc6;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(56, 255, 162, 0.36);
-}
-
-.comp-os-desktop {
+  .comp-os-desktop {
     padding: 12px;
   }
+}
+
+/* ==========================================================================
+   四層情境字體系統（Display / Tech / Body / Mono）
+   ========================================================================== */
+.title-logo {
+  font-family: var(--font-display);
+  letter-spacing: 0.07em;
+}
+
+.day-trans-text {
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+}
+
+.day-trans-kicker,
+.title-kicker,
+.tv-onair-pill,
+.dio-holo-pill,
+.comp-os-pill,
+.tv-ticker-badge,
+.tv-mini-live,
+.tutorial-kicker {
+  font-family: var(--font-display);
+  letter-spacing: 0.06em;
+}
+
+.title-subtitle,
+.device-title,
+.tv-round-banner,
+.panel-header h2,
+.modal-header h2,
+.zone-header h3,
+.diff-header-bar h2,
+.diff-card-title,
+.btn-diff-confirm,
+.title-play-btn,
+.bldg-title,
+.tcg-title,
+.card-title,
+.tutorial-title,
+.chart-card-title,
+.commander-name {
+  font-family: var(--font-tech);
+  letter-spacing: 0.03em;
+}
+
+.title-desc,
+.ev-desc,
+.tcg-desc,
+.card-desc,
+.sub-note,
+.muted-text,
+.tutorial-body,
+.diff-card-list li,
+.rule-block ul,
+.game-logs {
+  font-family: var(--font-body);
+  letter-spacing: 0.015em;
 }
