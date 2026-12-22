@@ -69,6 +69,7 @@
             <span class="res-led-plate res-led-money" id="pill-money">
               <span class="res-led-tag mono-num">CR</span>
               <span class="mono-num res-led-val" id="res-money">--</span>
+              <span class="mono-num res-led-delta" id="res-delta-money"></span>
             </span>
           </button>
 
@@ -78,6 +79,7 @@
             <span class="res-led-plate res-led-food" id="pill-food">
               <span class="res-led-tag mono-num">FD</span>
               <span class="mono-num res-led-val" id="res-food">--</span>
+              <span class="mono-num res-led-delta" id="res-delta-food"></span>
             </span>
           </button>
 
@@ -87,6 +89,7 @@
             <span class="res-led-plate res-led-power" id="pill-power">
               <span class="res-led-tag mono-num">PW</span>
               <span class="mono-num res-led-val" id="res-power">--</span>
+              <span class="mono-num res-led-delta" id="res-delta-power"></span>
             </span>
           </button>
         </div>
@@ -107,6 +110,7 @@
             <div class="holo-grid-glow"></div>
             <div class="holo-scan-beam"></div>
           </div>
+          <span class="prop-led-dot prop-led-red prop-dio-alert hidden" id="dio-alert-dot" title="糧食或電力警戒：請增建農田或電廠"></span>
         </button>
 
         <!-- 熱區 5：桌右前翻頁日曆（左右雙翻頁數字窗） -->
@@ -126,17 +130,17 @@
           <span class="desk-chk-label mono-num" id="desk-chk-day">DAY 01 建議流程</span>
           <button type="button" class="desk-chk-item" id="chk-step-tv">
             <span class="desk-chk-box">☐</span>
-            <span>看電視防災</span>
+            <span>電視防災</span>
           </button>
           <span class="desk-chk-sep" aria-hidden="true">›</span>
           <button type="button" class="desk-chk-item" id="chk-step-comp">
             <span class="desk-chk-box">☐</span>
-            <span>電腦採購/損益</span>
+            <span>電腦採購</span>
           </button>
           <span class="desk-chk-sep" aria-hidden="true">›</span>
           <button type="button" class="desk-chk-item" id="chk-step-cal">
             <span class="desk-chk-box">☐</span>
-            <span>點日曆結算</span>
+            <span>日曆結算</span>
           </button>
           <button type="button" class="desk-chk-close" id="btn-dismiss-checklist" title="關閉建議流程" aria-label="關閉建議流程">✕</button>
         </div>
@@ -209,7 +213,7 @@
                     </div>
                     <h3 id="nxt-ev-name">等待開局...</h3>
                     <p id="nxt-ev-desc" class="ev-desc"></p>
-                    <div class="radar-tip" id="nxt-ev-ready">提前佈局：手牌無上限，看到高階預告可先囤對應屬性應對卡！</div>
+                    <div class="radar-tip" id="nxt-ev-ready">手牌無上限，可先囤下回合屬性卡</div>
                   </div>
                 </div>
               </div>
@@ -219,7 +223,7 @@
               <div class="panel-header">
                 <div>
                   <h2>🛡️ 立即部署應對防禦</h2>
-                  <p class="sub-note">可打出符合本回合事件屬性的應對卡，或前往電腦交易所採購後再來防禦。</p>
+                  <p class="sub-note">限同屬性應對卡，無牌可去交易所買</p>
                 </div>
                 <button type="button" class="btn btn-cyan btn-sm" id="btn-event-open-shop">💻 開啟交易所買應對卡</button>
               </div>
@@ -299,7 +303,7 @@
                   <div class="panel shop-panel" id="shop-panel">
                     <div class="panel-header">
                       <div>
-                        <h2>🏪 卡牌交易所（分區販售 · 兩區獨立連買漲價）</h2>
+                        <h2>🏪 卡牌交易所</h2>
                         <p class="sub-note" id="shop-status-note">應對區每回合首次刷新免費；增益區不可刷新。</p>
                       </div>
                     </div>
@@ -334,7 +338,7 @@
                     <div class="panel-header">
                       <div>
                         <h2>🔬 科技研發中心 (R&amp;D TERMINAL)</h2>
-                        <p class="sub-note">主科技每回合限升 1 階（解鎖商店階級）；3 條專精樹逐階解鎖銅／銀／金級建築與特化能力</p>
+                        <p class="sub-note">主科技每回限升 1 階（解鎖高階卡）｜專精樹解鎖建築升級</p>
                       </div>
                     </div>
                     <div class="tech-panel-body">
@@ -348,7 +352,7 @@
                   <div class="panel preview-panel">
                     <div class="panel-header">
                       <h2>📊 回合結束損益試算</h2>
-                      <span class="sub-note">即時模擬本回合結束後的資源增減與淘汰風險</span>
+                      <span class="sub-note">自動試算本回合淨增減與淘汰風險</span>
                     </div>
                     <div id="preview-warnings" class="warnings-box"></div>
                     <div id="preview-breakdown" class="preview-breakdown"></div>
@@ -365,7 +369,7 @@
                   <div class="panel standings-panel">
                     <div class="panel-header">
                       <h2>🏆 財團即時資產榜</h2>
-                      <span class="sub-note">依總資金與科技進度即時排名</span>
+                      <span class="sub-note">依金錢與科技即時排名</span>
                     </div>
                     <div id="standings-list" class="standings-list"></div>
                   </div>
@@ -376,7 +380,7 @@
                   <div class="panel log-panel">
                     <div class="panel-header">
                       <h2>📡 系統運算紀錄</h2>
-                      <span class="sub-note">近期事件、採購與結算明細</span>
+                      <span class="sub-note">近期事件與結算紀錄</span>
                     </div>
                     <div id="game-logs" class="game-logs"></div>
                   </div>
@@ -490,8 +494,8 @@
           <div class="device-scroll-body">
             <div class="buildings-panel" id="buildings-panel">
               <div class="panel-header">
-                <h2>🏗️ 生產設施佈局（每類上限 4 座 · 最高金級）</h2>
-                <span class="sub-note">升級受限於對應「專精科技樹」；欲超頻請點擊下方展開手牌抽屜</span>
+                <h2>🏗️ 生產設施（每類上限 4 座）</h2>
+                <span class="sub-note">升級需先點電腦「研發」專精｜下方開手牌可超頻</span>
               </div>
               <div class="buildings-grid" id="buildings-grid"></div>
             </div>
@@ -543,7 +547,7 @@
         <h1 class="title-logo">NEON GRID</h1>
         <div class="title-subtitle">超頻大亨 <span class="title-slash">//</span> OVERCLOCK TYCOON</div>
         <p class="title-desc">
-          在 15 回合的霓虹都市電網商戰中，掌握三屬性防禦、超頻增產與雙軌科技，從冷雨夜裡打造你的能源霸權。
+          15 回合霓虹電網商戰：保糧供電、防禦災變，成為資金第一的財團。
         </p>
 
         <div class="title-menu">
@@ -571,7 +575,7 @@
         <img id="setup-preview-avatar" src="/assets/chars/human.jpg" class="pixel-art avatar-frame avatar-setup avatar-human" alt="玩家財團立繪" />
         <div>
           <div id="setup-preview-name" style="font-weight:800;font-size:0.96rem;color:var(--text)">零號策略師 · 就緒</div>
-          <div class="muted-text" style="font-size:0.8rem">挑選指揮官形象、對戰形式與人數後即可進入 15 回合電網商戰</div>
+          <div class="muted-text" style="font-size:0.8rem">選好角色與模式即可開局</div>
         </div>
       </div>
 
@@ -606,15 +610,15 @@
         <div class="mode-options" id="mode-options">
           <button type="button" class="mode-btn active" data-mode="vs_ai">
             <strong>🤖 人機對戰（推薦）</strong>
-            <span>與不同性格的 AI 財團競爭 15 回合資產霸權</span>
+            <span>與 AI 財團競爭 15 回合資產第一</span>
           </button>
           <button type="button" class="mode-btn" data-mode="solo">
             <strong>🎯 單人極限生存</strong>
-            <span>獨自挑戰 15 回合災變與攀升至 6 單位的生活耗糧</span>
+            <span>獨自挑戰 15 回合災變與耗糧壓力</span>
           </button>
           <button type="button" class="mode-btn" data-mode="hotseat">
             <strong>👥 同機輪流對戰</strong>
-            <span>2～4 位玩家在同一台電腦輪流決策</span>
+            <span>2～4 人同機輪流操作</span>
           </button>
         </div>
       </div>
@@ -654,15 +658,12 @@
       <div class="diff-grid" id="diff-grid">
         <button type="button" class="diff-card" data-difficulty="easy">
           <div class="diff-card-title">政府補貼</div>
-          <div class="diff-card-sub">新手模式</div>
+          <div class="diff-card-sub">新手模式（推薦首局）</div>
           <div class="diff-card-divider"></div>
           <ul class="diff-card-list">
-            <li>初始資源較寬裕（$18 金 / 8 糧 / 6 電）</li>
-            <li>商店回合通膨幅度較低（×0.7）</li>
-            <li>應對區每回合免費刷新 2 次</li>
-            <li>基礎生活耗糧上限鎖定為 4 單位</li>
-            <li>AI 財團採保守策略（減緩擴建與科技）</li>
-            <li>AI 不會發動高階倍率超頻爆發</li>
+            <li>開局資源寬裕，不易餓死跳電</li>
+            <li>商店漲價較慢，每回免費刷新 2 次</li>
+            <li>AI 風格保守，適合先熟悉節奏</li>
           </ul>
         </button>
 
@@ -671,12 +672,9 @@
           <div class="diff-card-sub">一般模式</div>
           <div class="diff-card-divider"></div>
           <ul class="diff-card-list">
-            <li>初始資源為標準水準（$14 金 / 6 糧 / 5 電）</li>
-            <li>商店回合通膨幅度為標準水準（×1.0）</li>
-            <li>應對區每回合免費刷新 1 次</li>
-            <li>基礎生活耗糧依標準遞增（2 → 6）</li>
-            <li>AI 財團採完整精算策略</li>
-            <li>所有財團立足點完全公平</li>
+            <li>標準開局資源與物價成長</li>
+            <li>每回合免費刷新 1 次</li>
+            <li>AI 全力競爭，完全公平對決</li>
           </ul>
         </button>
 
@@ -685,12 +683,9 @@
           <div class="diff-card-sub">困難模式</div>
           <div class="diff-card-divider"></div>
           <ul class="diff-card-list">
-            <li>初始資源吃緊（$12 金 / 5 糧 / 4 電）</li>
-            <li>商店回合通膨幅度加劇（×1.3）</li>
-            <li>應對區付費刷新起跳價提高至 $3</li>
-            <li>基礎生活耗糧全階段 +1（最高 7 單位）</li>
-            <li>AI 財團開局享有資本優勢（$18 / 7 / 6）</li>
-            <li>AI 每回合額外獲得 +$2 資本利息且擴張更激進</li>
+            <li>開局吃緊，生活耗糧與物價更兇</li>
+            <li>刷新起價較高，容錯空間極低</li>
+            <li>AI 資本領先且擴張激進</li>
           </ul>
         </button>
       </div>
@@ -817,8 +812,8 @@
     <div class="tutorial-spotlight hidden" id="tutorial-spotlight" aria-hidden="true"></div>
     <div class="tutorial-card" id="tutorial-card" role="dialog" aria-label="新手引導">
       <div class="tutorial-head">
-        <span class="tutorial-kicker mono-num" id="tutorial-step-badge">GUIDE // 1 / 11</span>
-        <button type="button" class="btn btn-ghost btn-sm tutorial-skip-btn" id="btn-tutorial-skip">跳過引導</button>
+        <span class="tutorial-kicker mono-num" id="tutorial-step-badge">STEP 1 / 3</span>
+        <button type="button" class="btn btn-ghost btn-sm tutorial-skip-btn" id="btn-tutorial-skip">跳過</button>
       </div>
       <h3 class="tutorial-title" id="tutorial-title">--</h3>
       <p class="tutorial-body" id="tutorial-body">--</p>
@@ -828,6 +823,12 @@
         <button type="button" class="btn btn-cyan btn-sm" id="btn-tutorial-next">下一步 →</button>
       </div>
     </div>
+  </div>
+
+  <!-- 單行即時微提示條（首次操作各系統時出現一次） -->
+  <div class="jit-hint-bar hidden" id="jit-hint-bar" role="status" aria-live="polite">
+    <span class="jit-hint-text" id="jit-hint-text"></span>
+    <button type="button" class="jit-hint-close" id="btn-jit-close" aria-label="關閉提示">✕</button>
   </div>
 
   <!-- 提示訊息 Toast -->
