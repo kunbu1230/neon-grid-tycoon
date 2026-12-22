@@ -2340,7 +2340,7 @@ const TUTORIAL_STEPS = [
     compTab: "shop",
     target: "#shop-panel",
     title: "🏪 買牌強化：電腦交易所（桌左）",
-    body: "🛡️ 左區應對卡：防禦事件（每回首刷免費）\n⚡ 右區超頻卡：讓整排建築產出暴衝\n同區連買會漲價，買完記得控管預算",
+    body: "🛡️ 上區應對卡：防禦事件（每回首刷免費）\n⚡ 下區超頻卡：讓整排建築產出暴衝\n同區連買會漲價，買完記得控管預算",
     tip: "",
     nextLabel: "解鎖高階：研發 →",
     showPrev: true,

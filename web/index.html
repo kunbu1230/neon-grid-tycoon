@@ -697,44 +697,141 @@
     </div>
   </div>
 
-  <!-- 規則說明彈窗 -->
+  <!-- 規則說明彈窗（圖解速查版＋可折疊詳細數值） -->
   <div class="modal-backdrop hidden" id="rules-modal">
-    <div class="modal-card modal-wide">
+    <div class="modal-card modal-wide rules-modal-card">
       <div class="modal-header">
-        <h2>📘 遊戲規則速覽 (v7.0)</h2>
+        <h2>📘 遊戲規則圖解速覽</h2>
         <button type="button" class="btn btn-ghost" id="btn-close-rules">✕ 關閉</button>
       </div>
-      <div class="rules-content">
-        <div class="rule-block">
-          <h4>1. 15 回合與勝負條件</h4>
-          <ul>
-            <li>全場共 <strong>15 回合</strong>；基礎生活耗糧每 3 回合遞增（<code>2 → 3 → 4 → 5 → 6</code>）。</li>
-            <li>結算時若<strong>合成糧食 ≤ 0</strong> 立即破產淘汰；第 15 回合結束金錢最多者勝。</li>
-            <li>低階事件溫和干擾，事件強度會隨回合與場上平均科技漸進提升；<strong>銀／金事件具毀滅性衝擊</strong>，請務必提早囤牌防禦！</li>
-          </ul>
+      <div class="rules-visual-body">
+        <div class="rules-goal-strip">
+          <div class="goal-pill goal-win">🏆 15 回合後 💰 最多者勝</div>
+          <div class="goal-pill goal-danger">💀 🥗 糧食 ≤ 0 立刻破產</div>
+          <div class="goal-pill goal-warn">⚡ 電力不足 ＝ 工廠停工</div>
         </div>
-        <div class="rule-block">
-          <h4>2. 三屬性特攻應對卡</h4>
-          <ul>
-            <li>所有事件與應對卡分為 <strong>💰 金錢系 / 🥗 食物系 / ⚡ 電力系</strong>。</li>
-            <li><strong>嚴格配對</strong>：只有同屬性應對卡能防禦當回合事件！手牌無上限，可依雷達預告提前囤卡。</li>
-            <li>減傷倍率：同階以上 100% 免疫；低 1 階 50%；低 2 階 20%；低 3 階 10%。</li>
-          </ul>
+
+        <section class="rules-chart-card">
+          <div class="chart-card-title">① 核心資源循環</div>
+          <div class="res-loop-diagram">
+            <div class="loop-inputs">
+              <div class="loop-node node-food">
+                <div class="loop-node-main">🌱 水耕農田 <span>➔ +🥗 糧食</span></div>
+                <div class="loop-node-sub">每 3 回合生活耗糧 ↑ 2 → 6</div>
+              </div>
+              <div class="loop-node node-power">
+                <div class="loop-node-main">⚡ 發電機 <span>➔ +⚡ 電力</span></div>
+                <div class="loop-node-sub">維持工廠不跳電</div>
+              </div>
+            </div>
+            <div class="loop-connector">
+              <span>供給維持</span>
+              <strong aria-hidden="true">➔</strong>
+            </div>
+            <div class="loop-node node-money loop-output">
+              <div class="loop-node-main">🏭 合成工廠 <span>➔ +💰 金錢</span></div>
+              <div class="loop-node-sub">賺錢擴建 · 買卡 · 研發</div>
+            </div>
+          </div>
+          <div class="loop-cycle-bar">↻ 用 💰 蓋更多建築 ＆ 升階專精 ＝ 滾大資金雪球</div>
+        </section>
+
+        <section class="rules-chart-card">
+          <div class="chart-card-title">② 單回合 4 步流程</div>
+          <div class="rules-flow-row">
+            <div class="flow-step">
+              <span class="flow-step-num mono-num">01</span>
+              <div class="flow-step-title">🏗️ 沙盤擴產</div>
+              <div class="flow-step-sub">蓋建築、升階產資源</div>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">➔</span>
+            <div class="flow-step">
+              <span class="flow-step-num mono-num">02</span>
+              <div class="flow-step-title">📺 電視看災</div>
+              <div class="flow-step-sub">看本回＋下回預告</div>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">➔</span>
+            <div class="flow-step">
+              <span class="flow-step-num mono-num">03</span>
+              <div class="flow-step-title">💻 電腦強化</div>
+              <div class="flow-step-sub">買卡 · 研發 · 看試算</div>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">➔</span>
+            <div class="flow-step">
+              <span class="flow-step-num mono-num">04</span>
+              <div class="flow-step-title">📅 日曆結算</div>
+              <div class="flow-step-sub">確認無紅字進下一天</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="rules-two-col">
+          <section class="rules-chart-card">
+            <div class="chart-card-title">③ 🛡️ 同屬性防災配對</div>
+            <div class="match-list">
+              <div class="match-row match-row-money">💰 金錢災 <span aria-hidden="true">⇄</span> 💰 金錢應對卡</div>
+              <div class="match-row match-row-food">🥗 食物災 <span aria-hidden="true">⇄</span> 🥗 食物應對卡</div>
+              <div class="match-row match-row-power">⚡ 電力災 <span aria-hidden="true">⇄</span> ⚡ 電力應對卡</div>
+            </div>
+            <div class="chart-note">手牌無上限，可先囤下回合牌</div>
+          </section>
+
+          <section class="rules-chart-card">
+            <div class="chart-card-title">④ ⬆️ 四階威力 ＆ 超頻</div>
+            <div class="tier-ladder">
+              <span class="tier-badge tier-iron">鐵級</span>
+              <span aria-hidden="true">→</span>
+              <span class="tier-badge tier-bronze">銅級</span>
+              <span aria-hidden="true">→</span>
+              <span class="tier-badge tier-silver">銀級</span>
+              <span aria-hidden="true">→</span>
+              <span class="tier-badge tier-gold">金級</span>
+            </div>
+            <div class="mitigation-grid">
+              <div class="mit-cell mit-full"><strong>100%</strong><span>同階以上</span></div>
+              <div class="mit-cell"><strong>50%</strong><span>低 1 階</span></div>
+              <div class="mit-cell"><strong>20%</strong><span>低 2 階</span></div>
+              <div class="mit-cell"><strong>10%</strong><span>低 3 階</span></div>
+            </div>
+            <div class="chart-note">⚡ 超頻卡（每回限 1 張）：鐵/銅固定加值 ｜ 銀/金倍率爆發</div>
+          </section>
         </div>
-        <div class="rule-block">
-          <h4>3. 超頻綁定增益卡 &amp; 雙軌科技</h4>
-          <ul>
-            <li>每回合最多從手牌打出 <strong>1 張超頻增益卡</strong>，替對應類建築啟動超頻：<strong>鐵／銅級為固定數值加成</strong>，<strong>銀／金級為百分比倍率加成</strong>。</li>
-            <li><strong>主科技（鐵 → 金）</strong>：商店嚴格對應解鎖階級（<strong>鐵級 → 銅級 → 銀級 → 金級</strong>；增益區自銀級起不再出鐵卡）與專精上限；<strong>3 條專精樹（銅 → 金）</strong>逐階解鎖銅級～金級建築與特殊減耗變現。</li>
-          </ul>
-        </div>
-        <div class="rule-block">
-          <h4>4. 分區商店與回合通膨</h4>
-          <ul>
-            <li>商店分為 <strong>🛡️ 應對區 3 格</strong> 與 <strong>⚡ 增益區 3 格</strong>；應對區每回合<strong>首次刷新免費</strong>，後續費用翻倍（<code>$2 → $4 → $8...</code>），<strong>增益區不可刷新</strong>。</li>
-            <li>兩區各自獨立計算連買漲價（基礎為應對區 <code>+$2</code>／增益區 <code>+$3</code>，且隨該區通膨同步成長），售價採三階段加速通膨，並為鐵／銅低階卡設有漲價上限不致虧本。</li>
-          </ul>
-        </div>
+
+        <details class="rules-details-fold">
+          <summary>▾ 展開詳細數值規則（商店刷新／連買漲價／雙軌科技細則）</summary>
+          <div class="rules-content">
+            <div class="rule-block">
+              <h4>1. 15 回合與勝負條件</h4>
+              <ul>
+                <li>全場共 <strong>15 回合</strong>；基礎生活耗糧每 3 回合遞增（<code>2 → 3 → 4 → 5 → 6</code>）。</li>
+                <li>結算時若<strong>合成糧食 ≤ 0</strong> 立即破產淘汰；第 15 回合結束金錢最多者勝。</li>
+                <li>低階事件溫和干擾，事件強度會隨回合與場上平均科技漸進提升；<strong>銀／金事件具毀滅性衝擊</strong>，請務必提早囤牌防禦！</li>
+              </ul>
+            </div>
+            <div class="rule-block">
+              <h4>2. 三屬性特攻應對卡</h4>
+              <ul>
+                <li>所有事件與應對卡分為 <strong>💰 金錢系 / 🥗 食物系 / ⚡ 電力系</strong>。</li>
+                <li><strong>嚴格配對</strong>：只有同屬性應對卡能防禦當回合事件！手牌無上限，可依雷達預告提前囤卡。</li>
+                <li>減傷倍率：同階以上 100% 免疫；低 1 階 50%；低 2 階 20%；低 3 階 10%。</li>
+              </ul>
+            </div>
+            <div class="rule-block">
+              <h4>3. 超頻綁定增益卡 &amp; 雙軌科技</h4>
+              <ul>
+                <li>每回合最多從手牌打出 <strong>1 張超頻增益卡</strong>，替對應類建築啟動超頻：<strong>鐵／銅級為固定數值加成</strong>，<strong>銀／金級為百分比倍率加成</strong>。</li>
+                <li><strong>主科技（鐵 → 金）</strong>：商店嚴格對應解鎖階級（<strong>鐵級 → 銅級 → 銀級 → 金級</strong>；增益區自銀級起不再出鐵卡）與專精上限；<strong>3 條專精樹（銅 → 金）</strong>逐階解鎖銅級～金級建築與特殊減耗變現。</li>
+              </ul>
+            </div>
+            <div class="rule-block">
+              <h4>4. 分區商店與回合通膨</h4>
+              <ul>
+                <li>商店分為 <strong>🛡️ 應對區 3 格</strong> 與 <strong>⚡ 增益區 3 格</strong>；應對區每回合<strong>首次刷新免費</strong>，後續費用翻倍（<code>$2 → $4 → $8...</code>），<strong>增益區不可刷新</strong>。</li>
+                <li>兩區各自獨立計算連買漲價（基礎為應對區 <code>+$2</code>／增益區 <code>+$3</code>，且隨該區通膨同步成長），售價採三階段加速通膨，並為鐵／銅低階卡設有漲價上限不致虧本。</li>
+              </ul>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   </div>
