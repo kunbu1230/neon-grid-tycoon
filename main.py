@@ -91,6 +91,7 @@ MIME_TYPES = {
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
     ".gif": "image/gif",
+    ".ico": "image/x-icon",
     ".mp3": "audio/mpeg",
     ".wav": "audio/wav",
     ".ogg": "audio/ogg",
@@ -269,6 +270,9 @@ class NeonGridHandler(BaseHTTPRequestHandler):
         if path == "/":
             self._send_file(WEB_DIR / "index.html", head_only=True)
             return
+        if path == "/favicon.ico":
+            self._send_file(WEB_DIR / "favicon.png", head_only=True)
+            return
         safe_rel = unquote(path).lstrip("/")
         target = (WEB_DIR / safe_rel).resolve()
         if WEB_DIR.resolve() not in target.parents and target != WEB_DIR.resolve():
@@ -296,6 +300,9 @@ class NeonGridHandler(BaseHTTPRequestHandler):
         if path == "/":
             _, new_sid = self._resolve_request_sid(create_if_missing=True)
             self._send_file(WEB_DIR / "index.html", set_cookie=new_sid)
+            return
+        if path == "/favicon.ico":
+            self._send_file(WEB_DIR / "favicon.png")
             return
 
         safe_rel = unquote(path).lstrip("/")
