@@ -1917,12 +1917,6 @@ setupModal.addEventListener("click", (e) => {
   if (e.target === setupModal) setupModal.classList.add("hidden");
 });
 
-startModal.addEventListener("click", (e) => {
-  if ((e.target === startModal || e.target.classList.contains("title-stage")) && currentState && currentState.phase !== "idle") {
-    startModal.classList.add("hidden");
-  }
-});
-
 document.querySelectorAll("[data-inspect]").forEach((el) => {
   el.addEventListener("mouseenter", () => {
     setInspectHint(el.getAttribute("data-inspect") || "");
