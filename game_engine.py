@@ -922,6 +922,7 @@ class GameEngine:
                 "farm_output_pct": 0.0,
                 "gen_output_pct": 0.0,
                 "mitigation_pct": 0,
+                "competitive_status": None,
                 "note": "無事件",
             }
 
@@ -960,6 +961,7 @@ class GameEngine:
         fac_pct = 0.0
         farm_pct = 0.0
         gen_pct = 0.0
+        comp_status: Optional[str] = None
         notes = []
 
         if ev.get("competitive"):
@@ -979,12 +981,14 @@ class GameEngine:
                 min_s = min(scores.values())
                 my_s = scores[player.id]
                 if my_s == max_s:
+                    comp_status = "leading"
                     wb = eff.get("winner_bonus", {})
                     m_delta += wb.get("money", 0)
                     f_delta += wb.get("food", 0)
                     p_delta += wb.get("power", 0)
                     notes.append("競爭領先獲得獎勵")
                 elif my_s == min_s and "loser_penalty" in eff:
+                    comp_status = "losing"
                     pen = eff["loser_penalty"]
                     m_delta += scale_neg(pen.get("money", 0))
                     f_delta += scale_neg(pen.get("food", 0))
@@ -994,8 +998,10 @@ class GameEngine:
                     gen_pct += scale_pct(pen.get("gen_output_pct", 0.0))
                     notes.append("競爭墊底承受懲罰")
                 else:
+                    comp_status = "neutral"
                     notes.append("競爭排名居中（無獎懲）")
             else:
+                comp_status = "neutral"
                 notes.append("各方數值相同（平手無獎懲）")
         else:
             m_delta += scale_neg(eff.get("money_delta", 0))
@@ -1034,6 +1040,7 @@ class GameEngine:
             "farm_output_pct": farm_pct,
             "gen_output_pct": gen_pct,
             "mitigation_pct": mitigation_pct,
+            "competitive_status": comp_status,
             "note": "；".join(notes) if notes else ev["description"],
         }
 

@@ -854,6 +854,45 @@ body.bg-mood-gold .room-window-mood {
   gap: 18px;
 }
 
+.device-computer .shop-panel {
+  padding: 10px 12px;
+}
+
+.device-computer .shop-panel .panel-header {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+}
+
+.device-computer .shop-zones {
+  gap: 10px;
+}
+
+.device-computer .shop-zone {
+  padding: 10px 12px;
+}
+
+.device-computer .zone-header {
+  margin-bottom: 8px;
+}
+
+.device-computer .shop-grid {
+  grid-template-columns: repeat(3, minmax(0, 198px));
+  gap: 12px;
+}
+
+.device-computer .shop-grid .tcg-title {
+  font-size: 0.84rem;
+}
+
+.device-computer .shop-grid .tcg-desc {
+  font-size: 0.72rem;
+  line-height: 1.32;
+}
+
+.device-computer .shop-grid .tcg-plate {
+  padding: 6px 8px;
+}
+
 /* ==========================================================================
    四階卡牌視覺分層 + 金卡流光
    ========================================================================== */
@@ -1292,14 +1331,15 @@ body.bg-mood-gold .room-window-mood {
 
 .bldg-empty-footer {
   width: 100%;
-  padding: 5px 8px;
+  padding: 5px 4px;
   border-radius: 7px;
   background: rgba(0, 229, 255, 0.13);
   border: 1px solid rgba(0, 229, 255, 0.36);
   color: var(--cyan);
-  font-size: 0.77rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-align: center;
+  white-space: nowrap;
 }
 
 .bldg-empty-card:disabled .bldg-empty-footer {
@@ -2260,6 +2300,16 @@ body.bg-mood-gold .room-window-mood {
   margin-top: 16px;
 }
 
+.modal-footer .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.modal-footer .btn-lg {
+  width: auto;
+  flex: 1;
+}
+
 .rules-modal-card {
   max-width: 860px;
 }
@@ -2651,12 +2701,15 @@ body.bg-mood-gold .room-window-mood {
    ========================================================================== */
 .toast-container {
   position: fixed;
-  bottom: 86px;
-  right: 20px;
-  z-index: 80;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 150;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
+  pointer-events: none;
 }
 
 .toast {
@@ -2682,8 +2735,8 @@ body.bg-mood-gold .room-window-mood {
 }
 
 @keyframes toastSlideIn {
-  from { opacity: 0; transform: translateX(18px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ==========================================================================

@@ -237,6 +237,15 @@ function formatCost(costObj) {
   return parts.length ? parts.join(" + ") : "免費";
 }
 
+function formatCostCompact(costObj) {
+  if (!costObj) return "免費";
+  const parts = [];
+  if (costObj.money) parts.push(`$${costObj.money}`);
+  if (costObj.power) parts.push(`${costObj.power}⚡`);
+  if (costObj.food) parts.push(`${costObj.food}🥗`);
+  return parts.length ? parts.join("+") : "免費";
+}
+
 function canAfford(player, costObj) {
   if (!costObj) return true;
   return (
@@ -533,24 +542,45 @@ function renderRoomProps() {
   const tvStatus = document.getElementById("tv-mini-status");
   const tvRadar = document.getElementById("tv-mini-radar");
   if (cur && tvLive && tvTitle && tvStatus && tvRadar) {
+    const compSt = cur.competitive ? pv?.event_impact?.competitive_status : null;
     tvTitle.textContent = cur.name || "都市快訊";
+    let tvNeedAlert = false;
+    let tvGoldAlert = false;
     if (p.counter_played) {
       const pct = pv?.event_impact?.mitigation_pct ?? 100;
       tvLive.textContent = "SHIELD";
       tvLive.className = "tv-mini-live is-ok";
       tvStatus.textContent = `已防禦 -${pct}%`;
       tvStatus.className = "tv-mini-status is-ok";
+    } else if (compSt === "leading") {
+      tvLive.textContent = "LEAD";
+      tvLive.className = "tv-mini-live is-ok";
+      tvStatus.textContent = `[${tierLabel(cur.tier)}] 競爭領先（免防）`;
+      tvStatus.className = "tv-mini-status is-ok";
+    } else if (compSt === "neutral") {
+      tvLive.textContent = "COMP";
+      tvLive.className = "tv-mini-live is-ok";
+      tvStatus.textContent = `[${tierLabel(cur.tier)}] 競爭居中（無罰）`;
+      tvStatus.className = "tv-mini-status is-ok";
+    } else if (compSt === "losing") {
+      tvLive.textContent = "RISK";
+      tvLive.className = "tv-mini-live is-warn";
+      tvStatus.textContent = `[${tierLabel(cur.tier)}] 競爭墊底！需防禦`;
+      tvStatus.className = "tv-mini-status is-warn";
+      tvNeedAlert = true;
     } else {
       tvLive.textContent = cur.tier === "gold" ? "ALERT" : "LIVE";
       tvLive.className = "tv-mini-live is-warn";
       tvStatus.textContent = `[${tierLabel(cur.tier)}] 未防禦`;
       tvStatus.className = "tv-mini-status is-warn";
+      tvNeedAlert = true;
+      tvGoldAlert = cur.tier === "gold";
     }
     tvRadar.textContent = nxt ? `下回:${nxt.name}` : "最終結算";
     if (propTv) {
       propTv.classList.toggle("is-shielded", Boolean(p.counter_played));
-      propTv.classList.toggle("is-alert", !p.counter_played);
-      propTv.classList.toggle("is-gold", cur.tier === "gold" && !p.counter_played);
+      propTv.classList.toggle("is-alert", tvNeedAlert);
+      propTv.classList.toggle("is-gold", tvGoldAlert);
     }
   }
 
@@ -560,7 +590,16 @@ function renderRoomProps() {
   }
   const tvTicker = document.getElementById("tv-ticker-text");
   if (tvTicker) {
-    const defTxt = p.counter_played ? "已部署防禦" : "尚未防禦";
+    const compSt = cur?.competitive ? pv?.event_impact?.competitive_status : null;
+    const defTxt = p.counter_played
+      ? "已部署防禦"
+      : compSt === "leading"
+      ? "目前競爭領先"
+      : compSt === "neutral"
+      ? "目前競爭居中"
+      : compSt === "losing"
+      ? "競爭墊底尚未防禦"
+      : "尚未防禦";
     const nxtTxt = nxt ? `${tierLabel(nxt.tier)}·${nxt.name}` : "最終回合結算";
     tvTicker.textContent = `本回焦點：${cur?.name || "--"}（${defTxt}） ｜ 下回預告：${nxtTxt}`;
   }
@@ -807,6 +846,18 @@ function renderEvents() {
       const pct = pv?.event_impact?.mitigation_pct ?? 100;
       defBox.textContent = `🛡️ 已部署【${p.counter_played.name}】→ 減傷 ${pct}%（${pv?.event_impact?.note || ""}）`;
       defBox.style.color = "var(--emerald)";
+    } else if (cur.competitive) {
+      const compSt = pv?.event_impact?.competitive_status;
+      if (compSt === "leading") {
+        defBox.textContent = "🏆 目前競爭領先（預計獲獎，無需打防禦卡；AI 結算前仍可能變動）";
+        defBox.style.color = "var(--emerald)";
+      } else if (compSt === "neutral") {
+        defBox.textContent = "⚖️ 目前競爭居中／平手（暫無懲罰；AI 結算前仍可能變動）";
+        defBox.style.color = "var(--cyan)";
+      } else {
+        defBox.textContent = `⚠️ 目前競爭墊底！預計受罰：${pv?.event_impact?.note || ""}（可打【${attrLabel(cur.attr)}】應對卡免疫）`;
+        defBox.style.color = "var(--gold)";
+      }
     } else {
       defBox.textContent = `尚未打出【${attrLabel(cur.attr)}】應對卡｜預計影響：${pv?.event_impact?.note || "無"}`;
       defBox.style.color = "var(--gold)";
@@ -1247,7 +1298,7 @@ function renderBuildings() {
             <span class="bldg-empty-plus">＋</span>
             <span class="bldg-empty-name">建造${cfg.name}</span>
           </div>
-          <div class="bldg-empty-footer mono-num">${canBuild ? `🔨 建造 (${formatCost(bCost)})` : `資源不足 (${formatCost(bCost)})`}</div>
+          <div class="bldg-empty-footer mono-num">${canBuild ? `🔨 建造 (${formatCostCompact(bCost)})` : `資源不足 (${formatCostCompact(bCost)})`}</div>
         </button>
       `;
     }
@@ -1485,6 +1536,10 @@ function renderPreview() {
       evImp.money < 0 || evImp.food < 0 || evImp.power < 0 || pctStr ? "pv-val-neg" : "pv-val-pos",
     ],
   ];
+
+  if (currentState.current_event?.competitive) {
+    rows.push(["ℹ️ 競爭判定提醒", "依結算時各家最終數值判定（AI 行動後可能變動）", "muted-text"]);
+  }
 
   if (pv.arbitrage_money > 0) {
     rows.push(["⚡ 微電網套利", `+$${pv.arbitrage_money} (-${pv.arbitrage_power_used} 電)`, "pv-val-gold"]);
@@ -2362,11 +2417,21 @@ const TUTORIAL_STEPS = [
     showPrev: true,
   },
   {
-    id: "hand_and_end",
+    id: "hand_deck",
+    device: "room",
+    target: "#prop-hand-deck",
+    title: "🎴 使用手牌：企業手牌盒（桌前）",
+    body: "交易所買來的卡全在這裡（無張數上限）\n點應對卡防災 ｜ 每回限打 1 張超頻卡",
+    tip: "",
+    nextLabel: "最後：翻日曆結算 →",
+    showPrev: true,
+  },
+  {
+    id: "end_calendar",
     device: "room",
     target: "#prop-calendar",
-    title: "🎴 手牌卡盒 ＆ 📅 翻日曆結算",
-    body: "桌前卡盒：開手牌打應對卡，或每回啟動 1 張超頻\n確認桌中紅綠預估沒變紅 → 點右下日曆結算！",
+    title: "📅 結束回合：翻頁日曆（右下）",
+    body: "確認桌中紅綠預估沒變紅 → 點日曆結算下一天！\n經營擴產 ＋ 防災 ＋ 超頻 ＝ 稱霸電網",
     tip: "",
     nextLabel: "開始指揮！",
     showPrev: true,
