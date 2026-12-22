@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Cubic 11";
+  src: url("/assets/fonts/Cubic_11.woff2") format("woff2");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --bg-dark: #090614;
   --bg-panel: rgba(18, 13, 34, 0.94);
@@ -24,7 +32,8 @@
   --gold-tier: #ffd24d;
 
   --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
-  --font-tech: "Chakra Petch", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-pixel: "Cubic 11", "Chakra Petch", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --font-tech: "Chakra Petch", "Cubic 11", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   --font-display: "Orbitron", "Chakra Petch", "Noto Sans TC", sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Noto Sans TC", monospace;
 }
@@ -5086,6 +5095,7 @@ body.bg-mood-gold .room-window-mood {
   letter-spacing: 0.06em;
 }
 
+.comp-tab-btn,
 .title-subtitle,
 .device-title,
 .tv-round-banner,
@@ -5101,9 +5111,27 @@ body.bg-mood-gold .room-window-mood {
 .card-title,
 .tutorial-title,
 .chart-card-title,
-.commander-name {
-  font-family: var(--font-tech);
-  letter-spacing: 0.03em;
+.commander-name,
+.tv-mini-title,
+.ev-plate-title,
+#cur-ev-name,
+#nxt-ev-name,
+.desk-corp-badge,
+.gear-btn,
+.settings-menu-list .btn,
+.btn-tv-back,
+.btn-comp-back,
+.btn-holo-back,
+.flow-step-title,
+.loop-node-main {
+  font-family: var(--font-pixel);
+  font-synthesis: none;
+  letter-spacing: 0.04em;
+}
+
+.comp-tab-btn {
+  font-size: 1.02rem;
+  letter-spacing: 0.05em;
 }
 
 .title-desc,
@@ -5115,7 +5143,12 @@ body.bg-mood-gold .room-window-mood {
 .tutorial-body,
 .diff-card-list li,
 .rule-block ul,
-.game-logs {
+.game-logs,
+.event-defense-status,
+.radar-tip,
+.loop-node-sub,
+.flow-step-sub,
+.chart-note {
   font-family: var(--font-body);
   letter-spacing: 0.015em;
 }
