@@ -360,9 +360,6 @@ function openDevice(device, compTab) {
   if (typeof onTutorialDeviceOpened === "function") {
     onTutorialDeviceOpened(target);
   }
-  if (typeof onChecklistDeviceOpened === "function" && !tutorialInternalSwitch) {
-    onChecklistDeviceOpened(target);
-  }
 }
 
 function closeDevice() {
@@ -651,7 +648,6 @@ function renderAll() {
     applyDeviceState();
     closeSettingsModal();
     if (typeof closeTutorial === "function") closeTutorial(false);
-    if (typeof renderDeskChecklist === "function") renderDeskChecklist();
     openTitleScreen();
     return;
   }
@@ -697,10 +693,8 @@ function renderAll() {
 
   if (currentState.phase === "game_over") {
     if (typeof closeTutorial === "function") closeTutorial(false);
-    if (typeof renderDeskChecklist === "function") renderDeskChecklist();
     renderGameOver();
   } else {
-    if (typeof renderDeskChecklist === "function") renderDeskChecklist();
     if (typeof checkTutorialRound2 === "function") checkTutorialRound2();
   }
 }
@@ -1759,7 +1753,7 @@ document.getElementById("btn-to-difficulty").addEventListener("click", () => {
   setupModal.classList.add("hidden");
   syncDifficultyCards();
   const chkSkip = document.getElementById("chk-skip-tutorial");
-  if (chkSkip) chkSkip.checked = hasCompletedTutorial();
+  if (chkSkip) chkSkip.checked = false;
   if (difficultyModal) difficultyModal.classList.remove("hidden");
 });
 
@@ -1784,7 +1778,6 @@ document.getElementById("btn-start-game").addEventListener("click", async () => 
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
   gameoverModal.classList.add("hidden");
-  if (typeof resetDeskChecklist === "function") resetDeskChecklist();
   await apiPost("/api/new", {
     mode: selectedMode,
     player_count: selectedMode === "solo" ? 1 : count,
@@ -1820,7 +1813,6 @@ document.getElementById("btn-event-open-shop").addEventListener("click", () => o
 document.getElementById("btn-tv-open-hand").addEventListener("click", () => openHandDrawer());
 
 document.getElementById("btn-comp-close").addEventListener("click", () => closeDevice());
-document.getElementById("btn-comp-close-top").addEventListener("click", () => closeDevice());
 document.getElementById("btn-comp-to-diorama").addEventListener("click", () => openDevice("diorama"));
 document.getElementById("btn-comp-to-tv").addEventListener("click", () => openDevice("tv"));
 
@@ -2300,9 +2292,9 @@ function initJukeboxUi() {
 }
 
 // ==========================================================================
-// 實戰 3 步行動式新手引導 ＋ 單行即時微提示
+// 實戰互動式新手引導（7 步核心經營圖示短句）＋ 單行即時微提示
 // ==========================================================================
-const TUTORIAL_STORAGE_KEY = "neon_grid_tutorial_done_v2";
+const TUTORIAL_STORAGE_KEY = "neon_grid_tutorial_done_v3";
 const JIT_STORAGE_KEY = "neon_grid_jit_seen_v1";
 const JIT_HINTS = {
   diorama: "🏙️ 沙盤：工廠賺錢、農田保糧、電廠供電。鎖住的升級去電腦「研發」解鎖。",
@@ -2313,34 +2305,77 @@ const JIT_HINTS = {
 
 const TUTORIAL_STEPS = [
   {
-    id: "tv_task",
+    id: "goal_resources",
     device: "room",
-    target: "#prop-tv",
-    title: "① 看電視",
-    body: "點左上電視，確認今天的災難屬性。",
+    target: ".desk-resources-rack",
+    title: "🎯 目標與三大資源",
+    body: "🏆 15 回合後 💰 金錢最多者獲勝\n🥗 糧食歸零立刻破產 ｜ ⚡ 電力不足工廠停工\n數字旁紅綠括號 ＝ 本回合預估增減",
     tip: "",
-    nextLabel: "幫我打開 →",
+    nextLabel: "核心經營：沙盤 →",
     showPrev: false,
   },
   {
-    id: "shop_task",
+    id: "diorama_core",
+    device: "diorama",
+    target: "#buildings-panel",
+    title: "🏗️ 核心經營：產業沙盤（桌右）",
+    body: "🏭 工廠賺 💰（會消耗糧食與電力）\n🌱 農田產 🥗 ｜ ⚡ 電廠產 ⚡\n擴建與升階建築，才是滾大資金的根本！",
+    tip: "",
+    nextLabel: "都市災變：電視 →",
+    showPrev: true,
+  },
+  {
+    id: "tv_events",
     device: "tv",
-    target: "#btn-event-open-shop",
-    title: "② 買同色防禦卡",
-    body: "點這裡去交易所買同色應對卡，買完按「✕ 登出」回桌面。",
+    target: ".event-radar-grid",
+    title: "📺 防禦災變：新聞電視（左上）",
+    body: "左：本回合災變（不防會扣資源或減產）\n右：下回合預告，方便提前囤牌\n必須打「同顏色屬性」應對卡才能防禦",
     tip: "",
-    nextLabel: "去交易所 →",
-    showPrev: false,
+    nextLabel: "採購強化：交易所 →",
+    showPrev: true,
   },
   {
-    id: "cal_task",
+    id: "comp_shop",
+    device: "computer",
+    compTab: "shop",
+    target: "#shop-panel",
+    title: "🏪 買牌強化：電腦交易所（桌左）",
+    body: "🛡️ 左區應對卡：防禦事件（每回首刷免費）\n⚡ 右區超頻卡：讓整排建築產出暴衝\n同區連買會漲價，買完記得控管預算",
+    tip: "",
+    nextLabel: "解鎖高階：研發 →",
+    showPrev: true,
+  },
+  {
+    id: "comp_tech",
+    device: "computer",
+    compTab: "tech",
+    target: "#tech-panel",
+    title: "🔬 解鎖高階：研發中心",
+    body: "上方主科技：解鎖高階卡（鐵 → 銅 → 銀 → 金）\n下方專精樹：解鎖建築升級與強力被動",
+    tip: "",
+    nextLabel: "結算防呆：損益試算 →",
+    showPrev: true,
+  },
+  {
+    id: "comp_finance",
+    device: "computer",
+    compTab: "finance",
+    target: "#comp-pane-finance",
+    title: "📊 結算防呆：損益試算",
+    body: "系統已算好本回合全部收支，免自己心算\n看到紅字警告 → 先補農田、電廠或防禦卡",
+    tip: "",
+    nextLabel: "手牌與結束回合 →",
+    showPrev: true,
+  },
+  {
+    id: "hand_and_end",
     device: "room",
     target: "#prop-calendar",
-    title: "③ 翻日曆結算",
-    body: "看桌中紅綠預估沒變紅，就點日曆進入第 2 天！",
+    title: "🎴 手牌卡盒 ＆ 📅 翻日曆結算",
+    body: "桌前卡盒：開手牌打應對卡，或每回啟動 1 張超頻\n確認桌中紅綠預估沒變紅 → 點右下日曆結算！",
     tip: "",
-    nextLabel: "我知道了 ✓",
-    showPrev: false,
+    nextLabel: "開始指揮！",
+    showPrev: true,
   },
 ];
 
@@ -2421,88 +2456,13 @@ function initJitHintsUi() {
   }
 }
 
-let checklistDismissed = false;
-let roundChecklist = { round: null, tv: false, comp: false };
-
-function resetDeskChecklist() {
-  checklistDismissed = false;
-  roundChecklist = { round: null, tv: false, comp: false };
-}
-
-function findTutorialStepIndex(id) {
-  return TUTORIAL_STEPS.findIndex((s) => s.id === id);
-}
-
-function onChecklistDeviceOpened(device) {
-  if (!currentState || currentState.phase !== "action" || currentState.round > 2) return;
-  if (roundChecklist.round !== currentState.round) {
-    roundChecklist = { round: currentState.round, tv: false, comp: false };
-  }
-  if (device === "tv") roundChecklist.tv = true;
-  else if (device === "computer") roundChecklist.comp = true;
-  renderDeskChecklist();
-}
-
-function renderDeskChecklist() {
-  const bar = document.getElementById("desk-checklist");
-  if (!bar) return;
-  const shouldShow =
-    Boolean(currentState) &&
-    currentState.phase === "action" &&
-    currentState.round <= 2 &&
-    !checklistDismissed &&
-    !tutorialActive;
-  bar.classList.toggle("hidden", !shouldShow);
-  if (!shouldShow) return;
-
-  if (roundChecklist.round !== currentState.round) {
-    roundChecklist = { round: currentState.round, tv: false, comp: false };
-  }
-  const dayEl = document.getElementById("desk-chk-day");
-  if (dayEl) {
-    dayEl.textContent = `DAY ${String(currentState.round).padStart(2, "0")} 建議流程`;
-  }
-  const tvBtn = document.getElementById("chk-step-tv");
-  if (tvBtn) {
-    tvBtn.classList.toggle("is-done", roundChecklist.tv);
-    const box = tvBtn.querySelector(".desk-chk-box");
-    if (box) box.textContent = roundChecklist.tv ? "✓" : "☐";
-  }
-  const compBtn = document.getElementById("chk-step-comp");
-  if (compBtn) {
-    compBtn.classList.toggle("is-done", roundChecklist.comp);
-    const box = compBtn.querySelector(".desk-chk-box");
-    if (box) box.textContent = roundChecklist.comp ? "✓" : "☐";
-  }
-}
-
-function initDeskChecklist() {
-  const tvBtn = document.getElementById("chk-step-tv");
-  const compBtn = document.getElementById("chk-step-comp");
-  const calBtn = document.getElementById("chk-step-cal");
-  const closeBtn = document.getElementById("btn-dismiss-checklist");
-
-  if (tvBtn) tvBtn.addEventListener("click", () => openDevice("tv"));
-  if (compBtn) {
-    compBtn.addEventListener("click", () => {
-      const pv = currentState?.preview;
-      const tab = pv && (pv.will_eliminate || pv.blackout) ? "finance" : "shop";
-      openDevice("computer", tab);
-    });
-  }
-  if (calBtn) calBtn.addEventListener("click", () => triggerEndTurnWithFlip());
-  if (closeBtn) {
-    closeBtn.addEventListener("click", () => {
-      playSfx("ui_click");
-      checklistDismissed = true;
-      renderDeskChecklist();
-    });
-  }
+function markAllJitSeen() {
+  Object.keys(JIT_HINTS).forEach((k) => jitSeen.add(k));
+  saveJitSeen();
 }
 
 let tutorialActive = false;
 let tutorialStepIdx = 0;
-let tutorialWaitingShopExit = false;
 let tutorialInternalSwitch = false;
 let tutorialRafId = null;
 
@@ -2547,7 +2507,6 @@ function hideTutorialOverlay() {
 function closeTutorial(markDone = false) {
   const wasOnDrawer = tutorialActive && TUTORIAL_STEPS[tutorialStepIdx]?.openDrawer;
   tutorialActive = false;
-  tutorialWaitingShopExit = false;
   if (tutorialRafId !== null) {
     cancelAnimationFrame(tutorialRafId);
     tutorialRafId = null;
@@ -2555,7 +2514,6 @@ function closeTutorial(markDone = false) {
   if (wasOnDrawer) closeHandDrawer();
   if (markDone) markTutorialCompleted();
   hideTutorialOverlay();
-  renderDeskChecklist();
 }
 
 function positionTutorialCard(targetRect) {
@@ -2613,7 +2571,7 @@ function positionTutorialStep() {
   if (!step || !els.overlay || !els.card) return;
 
   els.overlay.classList.remove("hidden");
-  if (els.badge) els.badge.textContent = `STEP ${tutorialStepIdx + 1} / ${TUTORIAL_STEPS.length}`;
+  if (els.badge) els.badge.textContent = `GUIDE ${tutorialStepIdx + 1} / ${TUTORIAL_STEPS.length}`;
   if (els.title) els.title.textContent = step.title;
   if (els.body) els.body.textContent = step.body;
   if (els.tip) {
@@ -2661,7 +2619,7 @@ function goToTutorialStep(idx) {
   const clamped = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, idx));
   tutorialStepIdx = clamped;
   tutorialActive = true;
-  tutorialWaitingShopExit = false;
+  hideJitHint();
   const step = TUTORIAL_STEPS[clamped];
 
   if (step.device && (activeDevice !== step.device || (step.device === "computer" && step.compTab && activeCompTab !== step.compTab))) {
@@ -2677,7 +2635,6 @@ function goToTutorialStep(idx) {
   } else {
     closeHandDrawer();
   }
-  renderDeskChecklist();
 
   if (tutorialRafId !== null) cancelAnimationFrame(tutorialRafId);
   tutorialRafId = requestAnimationFrame(() => {
@@ -2700,42 +2657,14 @@ function maybeAutoStartTutorial() {
   }
 }
 
-function onTutorialDeviceOpened(device) {
-  if (tutorialInternalSwitch) return;
-  if (
-    tutorialWaitingShopExit &&
-    device === "room" &&
-    currentState &&
-    currentState.phase === "action" &&
-    currentState.round === 1
-  ) {
-    tutorialWaitingShopExit = false;
-    const calIdx = findTutorialStepIndex("cal_task");
-    if (calIdx >= 0) goToTutorialStep(calIdx);
-    return;
-  }
-  if (!tutorialActive) return;
-  const step = TUTORIAL_STEPS[tutorialStepIdx];
-  if (!step) return;
-  if (step.id === "tv_task" && device === "tv") {
-    const shopIdx = findTutorialStepIndex("shop_task");
-    if (shopIdx >= 0) goToTutorialStep(shopIdx);
-  } else if (step.id === "shop_task" && device === "computer") {
-    tutorialActive = false;
-    tutorialWaitingShopExit = true;
-    hideTutorialOverlay();
-    renderDeskChecklist();
-    showJitHint("shop_task_tmp", "🏪 左區買同色防禦卡、右區買超頻卡，買完按右上「✕ 登出」回桌面。");
-  }
+function onTutorialDeviceOpened() {
+  // Linear 7-step tour navigates explicitly via Next/Prev buttons.
 }
 
 function checkTutorialRound2() {
   if (!currentState || currentState.phase !== "action") return;
-  const calIdx = findTutorialStepIndex("cal_task");
-  if (currentState.round >= 2 && (tutorialWaitingShopExit || (tutorialActive && tutorialStepIdx === calIdx))) {
-    tutorialWaitingShopExit = false;
+  if (tutorialActive && currentState.round >= 2) {
     closeTutorial(true);
-    showToast("✅ 第 1 天完成！桌面紅綠數字就是回合預估增減", "success");
   }
 }
 
@@ -2753,7 +2682,6 @@ function initTutorialUi() {
     setupModal.classList.add("hidden");
     startModal.classList.add("hidden");
     gameoverModal.classList.add("hidden");
-    resetDeskChecklist();
     await apiPost("/api/new", {
       mode: "solo",
       player_count: 1,
@@ -2804,33 +2732,10 @@ function initTutorialUi() {
         closeTutorial(true);
         return;
       }
-      if (step.id === "tv_task") {
-        const shopIdx = findTutorialStepIndex("shop_task");
-        tutorialInternalSwitch = true;
-        try {
-          openDevice("tv");
-        } finally {
-          tutorialInternalSwitch = false;
-        }
-        if (shopIdx >= 0) goToTutorialStep(shopIdx);
-        return;
-      }
-      if (step.id === "shop_task") {
-        tutorialActive = false;
-        tutorialWaitingShopExit = true;
-        hideTutorialOverlay();
-        tutorialInternalSwitch = true;
-        try {
-          openDevice("computer", "shop");
-        } finally {
-          tutorialInternalSwitch = false;
-        }
-        renderDeskChecklist();
-        showJitHint("shop_task_tmp", "🏪 左區買同色防禦卡、右區買超頻卡，買完按右上「✕ 登出」回桌面。");
-        return;
-      }
-      if (step.id === "cal_task" || tutorialStepIdx >= TUTORIAL_STEPS.length - 1) {
+      if (tutorialStepIdx >= TUTORIAL_STEPS.length - 1) {
+        markAllJitSeen();
         closeTutorial(true);
+        showToast("新手導覽完成，祝指揮順利！", "success");
         return;
       }
       goToTutorialStep(tutorialStepIdx + 1);
@@ -2846,7 +2751,6 @@ initAudioSettingsUi();
 initJukeboxUi();
 initJitHintsUi();
 initTutorialUi();
-initDeskChecklist();
 
 // 快捷鍵：Tab 開關電腦、Esc 逐層返回、1/2/3 從桌面快捷進入裝置
 document.addEventListener("keydown", (e) => {
