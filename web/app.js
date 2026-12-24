@@ -108,7 +108,43 @@ const propCalendar = document.getElementById("prop-calendar");
 const handDrawerBackdrop = document.getElementById("hand-drawer-backdrop");
 const dayTransition = document.getElementById("day-transition");
 const dayTransText = document.getElementById("day-trans-text");
+const settlementStage = document.getElementById("settlement-stage");
+const settleDayTitle = document.getElementById("settle-day-title");
+const settleCntMoney = document.getElementById("settle-cnt-money");
+const settleCntFood = document.getElementById("settle-cnt-food");
+const settleCntPower = document.getElementById("settle-cnt-power");
+const settleCntMoneyWrap = document.getElementById("settle-cnt-money-wrap");
+const settleCntFoodWrap = document.getElementById("settle-cnt-food-wrap");
+const settleCntPowerWrap = document.getElementById("settle-cnt-power-wrap");
+const settlePopMoney = document.getElementById("settle-pop-money");
+const settlePopFood = document.getElementById("settle-pop-food");
+const settlePopPower = document.getElementById("settle-pop-power");
+const settleBldgRow = document.getElementById("settle-bldg-row");
+const settleSpecialRow = document.getElementById("settle-special-row");
+const settleStatusLine = document.getElementById("settle-status-line");
 const roomInspectBar = document.getElementById("room-inspect-bar");
+
+const FAST_SETTLE_KEY = "neon_grid_fast_settle_v1";
+
+function isFastSettle() {
+  try {
+    return window.localStorage.getItem(FAST_SETTLE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setFastSettle(enabled) {
+  try {
+    window.localStorage.setItem(FAST_SETTLE_KEY, enabled ? "1" : "0");
+  } catch {}
+}
+
+function playComboPop(stepIndex, kind) {
+  if (window.NeonAudio && typeof window.NeonAudio.playComboPop === "function") {
+    window.NeonAudio.playComboPop(stepIndex, kind);
+  }
+}
 
 const startModal = document.getElementById("start-modal");
 const setupModal = document.getElementById("setup-modal");
@@ -131,7 +167,7 @@ function showToast(message, kind = "info") {
   }, cls === "error" ? 3200 : 2200);
 }
 
-async function apiPost(url, payload) {
+async function apiPost(url, payload, opts = {}) {
   const playedCardType =
     payload && payload.action === "play_card"
       ? currentState?.active_player?.hand?.[payload.hand_index]?.card_type || null
@@ -148,7 +184,7 @@ async function apiPost(url, payload) {
       playSfx("error");
       if (data.message) showToast(data.message, "error");
     } else {
-      if (data.message) showToast(data.message, "success");
+      if (data.message && !opts.silentSuccess) showToast(data.message, "success");
       if (url === "/api/action" && payload) {
         if (payload.action === "buy_shop") playSfx("buy_card");
         else if (payload.action === "refresh_shop") playSfx("refresh_shop");
@@ -160,7 +196,7 @@ async function apiPost(url, payload) {
         }
       }
     }
-    if (data.state) {
+    if (data.state && !opts.deferRender) {
       currentState = data.state;
       renderAll();
     }
@@ -1715,6 +1751,405 @@ function renderGameOver() {
   gameoverModal.classList.remove("hidden");
 }
 
+function initFastSettleUi() {
+  const chk = document.getElementById("chk-fast-settle");
+  if (!chk) return;
+  chk.checked = isFastSettle();
+  chk.addEventListener("change", () => {
+    setFastSettle(chk.checked);
+    playSfx("ui_click");
+  });
+}
+
+function playSettlementShowcase(settle, nextState) {
+  return new Promise((resolve) => {
+    if (!settlementStage || !settle || !settle.start || !settle.end) {
+      resolve();
+      return;
+    }
+
+    let skipped = false;
+    let finished = false;
+    let activeTimer = null;
+    let timerResolve = null;
+
+    const counters = {
+      money: Number(settle.start.money) || 0,
+      food: Number(settle.start.food) || 0,
+      power: Number(settle.start.power) || 0,
+    };
+
+    const wrapMap = {
+      money: settleCntMoneyWrap,
+      food: settleCntFoodWrap,
+      power: settleCntPowerWrap,
+    };
+    const valMap = {
+      money: settleCntMoney,
+      food: settleCntFood,
+      power: settleCntPower,
+    };
+    const popMap = {
+      money: settlePopMoney,
+      food: settlePopFood,
+      power: settlePopPower,
+    };
+
+    function paintCounters() {
+      if (settleCntMoney) settleCntMoney.textContent = `$${counters.money}`;
+      if (settleCntFood) settleCntFood.textContent = `${counters.food}`;
+      if (settleCntPower) settleCntPower.textContent = `${counters.power}`;
+    }
+
+    function bumpCounter(res, delta, colorCls) {
+      const w = wrapMap[res];
+      const p = popMap[res];
+      if (!w || !p || !delta) return;
+      const cls = delta < 0 ? "is-shake" : "is-bump";
+      w.classList.remove("is-bump", "is-shake");
+      void w.offsetWidth;
+      w.classList.add(cls);
+      setTimeout(() => w.classList.remove("is-bump", "is-shake"), 240);
+
+      const sign = delta > 0 ? `+${delta}` : `${delta}`;
+      p.textContent = res === "money" ? (delta > 0 ? `+$${delta}` : `-$${Math.abs(delta)}`) : sign;
+      p.className = `settle-cnt-pop mono-num ${colorCls || (delta > 0 ? "is-pos" : "is-neg")}`;
+      void p.offsetWidth;
+      p.classList.add("is-show");
+    }
+
+    function applyDelta(res, delta, colorCls) {
+      if (!delta) return;
+      counters[res] = Math.max(0, counters[res] + delta);
+      paintCounters();
+      bumpCounter(res, delta, colorCls);
+    }
+
+    function setStatus(text, tone = "") {
+      if (!settleStatusLine) return;
+      settleStatusLine.textContent = text;
+      settleStatusLine.className = `settle-status-line ${tone}`.trim();
+    }
+
+    function waitStep(ms) {
+      if (skipped) return Promise.resolve();
+      return new Promise((res) => {
+        timerResolve = res;
+        activeTimer = setTimeout(() => {
+          activeTimer = null;
+          timerResolve = null;
+          res();
+        }, ms);
+      });
+    }
+
+    function finish() {
+      if (finished) return;
+      finished = true;
+      if (activeTimer) {
+        clearTimeout(activeTimer);
+        activeTimer = null;
+      }
+      settlementStage.removeEventListener("click", onSkip);
+      window.removeEventListener("keydown", onKeySkip, true);
+      settlementStage.classList.add("hidden");
+      resolve();
+    }
+
+    function onSkip(e) {
+      if (e) e.stopPropagation();
+      skipped = true;
+      if (activeTimer) {
+        clearTimeout(activeTimer);
+        activeTimer = null;
+      }
+      if (timerResolve) {
+        const fn = timerResolve;
+        timerResolve = null;
+        fn();
+      }
+      finish();
+    }
+
+    function onKeySkip(e) {
+      if (e.code === "Space" || e.code === "Enter" || e.code === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onSkip();
+      }
+    }
+
+    // 初始化舞台內容
+    const r = Number(settle.round) || 1;
+    const isFinal = Boolean(nextState && nextState.phase === "game_over" && r >= (nextState.max_rounds || 15));
+    if (settleDayTitle) {
+      settleDayTitle.textContent = isFinal
+        ? `DAY ${String(r).padStart(2, "0")} 最終結算`
+        : `DAY ${String(r).padStart(2, "0")} 結算中`;
+    }
+    paintCounters();
+    setStatus("啟動產線結算序列...");
+
+    if (settleBldgRow) settleBldgRow.innerHTML = "";
+    if (settleSpecialRow) settleSpecialRow.innerHTML = "";
+
+    const details = Array.isArray(settle.building_details) ? settle.building_details : [];
+    const cardElsById = new Map();
+
+    details.forEach((b) => {
+      const card = document.createElement("div");
+      const tk = levelTierKey(b.level);
+      card.className = `settle-bldg-card ${tierClass(tk)}${b.overclocked ? " is-overclocked" : ""}`;
+
+      const artKey = `${b.type}_lv${b.level}`;
+      if (BLDG_CARD_ART.has(artKey)) {
+        const img = document.createElement("img");
+        img.className = "pixel-art settle-card-art";
+        img.src = `/assets/buildings/${artKey}.jpg`;
+        img.alt = b.name || b.type;
+        card.appendChild(img);
+      }
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "settle-card-name";
+      nameEl.textContent = b.name || b.type;
+      card.appendChild(nameEl);
+
+      const tierEl = document.createElement("div");
+      tierEl.className = "settle-card-tier";
+      tierEl.textContent = levelTierLabel(b.level);
+      card.appendChild(tierEl);
+
+      const badgeEl = document.createElement("div");
+      badgeEl.className = "settle-card-badge";
+      card.appendChild(badgeEl);
+
+      if (settleBldgRow) settleBldgRow.appendChild(card);
+      cardElsById.set(b.id, { card, badgeEl });
+    });
+
+    if (details.length === 0 && settleBldgRow) {
+      const emptyEl = document.createElement("div");
+      emptyEl.className = "muted-text";
+      emptyEl.textContent = "（本回合無運作中的產業建築）";
+      settleBldgRow.appendChild(emptyEl);
+    }
+
+    function appendChip({ cls, imgSrc, text }) {
+      if (!settleSpecialRow) return null;
+      const chip = document.createElement("div");
+      chip.className = `settle-special-chip ${cls || ""}`.trim();
+      if (imgSrc) {
+        const img = document.createElement("img");
+        img.className = "pixel-art settle-chip-art";
+        img.src = imgSrc;
+        img.alt = "";
+        chip.appendChild(img);
+      }
+      const span = document.createElement("span");
+      span.textContent = text;
+      chip.appendChild(span);
+      settleSpecialRow.appendChild(chip);
+      requestAnimationFrame(() => chip.classList.add("is-lit"));
+      return chip;
+    }
+
+    settlementStage.classList.remove("hidden");
+    settlementStage.addEventListener("click", onSkip);
+    window.addEventListener("keydown", onKeySkip, true);
+
+    (async () => {
+      let stepIdx = 0;
+      let delayMs = 230;
+      const nextDelay = () => {
+        const d = delayMs;
+        delayMs = Math.max(105, delayMs - 14);
+        return d;
+      };
+
+      const oc = settle.overclock_info || null;
+      const groups = [
+        { type: "farm", label: "水耕農田產出", res: "food", badgeCls: "badge-food", popCls: "is-pos", unit: "🥗" },
+        { type: "generator", label: "核融合發電產出", res: "power", badgeCls: "badge-power", popCls: "is-cyan", unit: "⚡" },
+        { type: "factory", label: "合成工廠營收", res: "money", badgeCls: "badge-money", popCls: "is-gold", unit: "$" },
+      ];
+
+      await waitStep(120);
+      if (skipped) return;
+
+      for (const grp of groups) {
+        const items = details.filter((d) => d.type === grp.type);
+        if (items.length === 0) continue;
+
+        if (oc && oc.target_type === grp.type) {
+          const isMult = oc.oc_mode === "mult";
+          const imgSrc = CARD_ART_IDS.has(oc.id) ? `/assets/cards/${oc.id}.jpg` : null;
+          const ocText = isMult
+            ? `⚡ ${oc.name} (×${Number(oc.mult).toFixed(2)})`
+            : `⚡ ${oc.name} (+${oc.flat_out || 0}${grp.unit === "$" ? " 💰" : ` ${grp.unit}`})`;
+          appendChip({ cls: "chip-oc", imgSrc, text: ocText });
+          setStatus(`超頻啟動：${oc.name}`, "is-gold");
+          playComboPop(stepIdx++, isMult ? "mult" : grp.res);
+          if (!isMult && oc.flat_out > 0) {
+            applyDelta(oc.res || grp.res, oc.flat_out, grp.popCls);
+          }
+          await waitStep(nextDelay() + 50);
+          if (skipped) return;
+        }
+
+        if (grp.type === "factory" && settle.monopoly && !settle.blackout) {
+          appendChip({ cls: "chip-bonus", text: "🏆 金融豁免（工廠 +25%）" });
+          playComboPop(stepIdx++, "bonus");
+          await waitStep(nextDelay());
+          if (skipped) return;
+        }
+
+        for (const item of items) {
+          const ref = cardElsById.get(item.id);
+          if (item.blackout) {
+            if (ref) {
+              ref.card.classList.add("settle-card-shake");
+              ref.badgeEl.textContent = "⚡ 跳電";
+              ref.badgeEl.className = "settle-card-badge badge-danger is-show";
+            }
+            setStatus("⚡ 電力不足，工廠跳電停工！", "is-danger");
+            playComboPop(stepIdx++, "damage");
+          } else {
+            if (ref) {
+              ref.card.classList.add("is-lit", "settle-card-pop");
+              ref.badgeEl.textContent = grp.res === "money" ? `+$${item.amount}` : `+${item.amount}${grp.unit}`;
+              ref.badgeEl.className = `settle-card-badge ${grp.badgeCls} is-show`;
+            }
+            setStatus(`${grp.label}：${item.name} +${item.amount}`);
+            applyDelta(grp.res, item.amount, grp.popCls);
+            playComboPop(stepIdx++, grp.res);
+          }
+          await waitStep(nextDelay());
+          if (skipped) return;
+        }
+      }
+
+      // 專精變現 Bonus
+      const arbM = Number(settle.arbitrage_money) || 0;
+      const arbP = Number(settle.arbitrage_power_used) || 0;
+      const fArbM = Number(settle.food_arbitrage_money) || 0;
+      const fArbF = Number(settle.food_arbitrage_used) || 0;
+      const aiBonus = Number(settle.ai_bonus_money) || 0;
+
+      if (arbM > 0) {
+        appendChip({ cls: "chip-bonus", text: `⚡ 餘電售出 -${arbP}⚡ → +$${arbM}` });
+        applyDelta("power", -arbP, "is-neg");
+        applyDelta("money", arbM, "is-gold");
+        setStatus(`專精變現：餘電換得 +$${arbM}`, "is-gold");
+        playComboPop(stepIdx++, "bonus");
+        await waitStep(nextDelay());
+        if (skipped) return;
+      }
+
+      if (fArbM > 0) {
+        appendChip({ cls: "chip-bonus", text: `🥗 餘糧出口 -${fArbF}🥗 → +$${fArbM}` });
+        applyDelta("food", -fArbF, "is-neg");
+        applyDelta("money", fArbM, "is-gold");
+        setStatus(`專精變現：餘糧換得 +$${fArbM}`, "is-gold");
+        playComboPop(stepIdx++, "bonus");
+        await waitStep(nextDelay());
+        if (skipped) return;
+      }
+
+      if (aiBonus > 0) {
+        applyDelta("money", aiBonus, "is-gold");
+      }
+
+      // 維持費與生活耗糧
+      const upM = Number(settle.non_factory_money_upkeep) || 0;
+      const upF = (Number(settle.factory_food_upkeep) || 0) + (Number(settle.living_cost) || 0);
+      const upP = Number(settle.factory_power_upkeep) || 0;
+      if (upM > 0 || upF > 0 || upP > 0) {
+        const parts = [];
+        if (upM > 0) parts.push(`-$${upM}`);
+        if (upF > 0) parts.push(`-${upF}🥗`);
+        if (upP > 0) parts.push(`-${upP}⚡`);
+        appendChip({ cls: "chip-upkeep", text: `🔧 維持與耗糧 ${parts.join(" / ")}` });
+        if (upM > 0) applyDelta("money", -upM, "is-neg");
+        if (upF > 0) applyDelta("food", -upF, "is-neg");
+        if (upP > 0) applyDelta("power", -upP, "is-neg");
+        setStatus("扣除建築維持費與市民生活耗糧");
+        playComboPop(stepIdx++, "upkeep");
+        await waitStep(nextDelay() + 30);
+        if (skipped) return;
+      }
+
+      // 都市事件結算
+      const ev = settle.event_info || null;
+      const evImp = settle.event_impact || {};
+      if (ev) {
+        const evImg = EVENT_ART_IDS.has(ev.id) ? `/assets/events/${ev.id}.jpg` : null;
+        const mit = Number(evImp.mitigation_pct) || 0;
+        const hasNeg = (evImp.money || 0) < 0 || (evImp.food || 0) < 0 || (evImp.power || 0) < 0;
+        const isLeading = ev.competitive && evImp.competitive_status === "leading";
+
+        if (settle.counter_info && mit >= 100) {
+          appendChip({ cls: "chip-shield", imgSrc: evImg, text: `🛡️ 100% 免疫：${ev.name}` });
+          setStatus(`🛡️ 應對成功！完全免疫「${ev.name}」`, "is-ok");
+          playComboPop(stepIdx++, "shield");
+        } else if (isLeading) {
+          appendChip({ cls: "chip-bonus", imgSrc: evImg, text: `🏆 領先獎勵：${ev.name}` });
+          if (evImp.money) applyDelta("money", evImp.money, "is-gold");
+          if (evImp.food) applyDelta("food", evImp.food, "is-pos");
+          if (evImp.power) applyDelta("power", evImp.power, "is-cyan");
+          setStatus(`🏆 競爭領先！「${ev.name}」獲得獎勵`, "is-gold");
+          playComboPop(stepIdx++, "bonus");
+        } else if (hasNeg) {
+          const dParts = [];
+          if (evImp.money) dParts.push(evImp.money > 0 ? `+$${evImp.money}` : `-$${Math.abs(evImp.money)}`);
+          if (evImp.food) dParts.push(`${fmtSigned(evImp.food)}🥗`);
+          if (evImp.power) dParts.push(`${fmtSigned(evImp.power)}⚡`);
+          const mitNote = mit > 0 ? `（減傷 ${mit}%）` : "";
+          appendChip({ cls: "chip-damage", imgSrc: evImg, text: `⚠️ ${ev.name} ${dParts.join(" ")}${mitNote}` });
+          if (evImp.money) applyDelta("money", evImp.money);
+          if (evImp.food) applyDelta("food", evImp.food);
+          if (evImp.power) applyDelta("power", evImp.power);
+          setStatus(`事件衝擊：${ev.name}${mitNote}`, "is-danger");
+          playComboPop(stepIdx++, "damage");
+        } else if (mit > 0) {
+          appendChip({ cls: "chip-shield", imgSrc: evImg, text: `🛡️ 減傷 ${mit}%：${ev.name}` });
+          setStatus(`🛡️ 應對卡減傷 ${mit}%`, "is-ok");
+          playComboPop(stepIdx++, "shield");
+        } else {
+          appendChip({ cls: "chip-bonus", imgSrc: evImg, text: `📡 ${ev.name}` });
+          setStatus(`事件結算：${ev.name}`);
+          playComboPop(stepIdx++, "bonus");
+        }
+        await waitStep(nextDelay() + 60);
+        if (skipped) return;
+      }
+
+      // 最終精準對齊結算後數值
+      counters.money = Number(settle.end.money) || 0;
+      counters.food = Number(settle.end.food) || 0;
+      counters.power = Number(settle.end.power) || 0;
+      paintCounters();
+
+      if (settle.will_eliminate) {
+        setStatus("💀 糧食耗盡，財團破產淘汰！", "is-danger");
+        playComboPop(stepIdx++, "damage");
+      } else {
+        const md = Number(settle.money_delta) || 0;
+        const fd = Number(settle.food_delta) || 0;
+        const pd = Number(settle.power_delta) || 0;
+        setStatus(
+          `結算完成：💰 ${fmtSigned(md)} ｜ 🥗 ${fmtSigned(fd)} ｜ ⚡ ${fmtSigned(pd)}`,
+          "is-ok"
+        );
+        playComboPop(stepIdx++, "settle_done");
+      }
+
+      await waitStep(380);
+      finish();
+    })();
+  });
+}
+
 async function triggerEndTurnWithFlip() {
   if (!currentState || currentState.active_player_id === null || currentState.phase !== "action" || isEndingTurn) {
     return;
@@ -1732,11 +2167,28 @@ async function triggerEndTurnWithFlip() {
   if (dayTransition) dayTransition.classList.remove("hidden");
 
   try {
-    const waitMin = new Promise((resolve) => setTimeout(resolve, 320));
-    const req = apiPost("/api/end_turn", { player_id: currentState.active_player_id });
-    await Promise.all([waitMin, req]);
+    const fast = isFastSettle();
+    const waitMin = new Promise((resolve) => setTimeout(resolve, fast ? 320 : 120));
+    const req = apiPost(
+      "/api/end_turn",
+      { player_id: currentState.active_player_id },
+      { deferRender: true, silentSuccess: !fast }
+    );
+    const [, data] = await Promise.all([waitMin, req]);
+
+    if (data && data.state) {
+      if (!fast && data.settlement) {
+        if (dayTransition) dayTransition.classList.add("hidden");
+        await playSettlementShowcase(data.settlement, data.state);
+      } else if (dayTransition && !fast) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      currentState = data.state;
+      renderAll();
+    }
   } finally {
     if (dayTransition) dayTransition.classList.add("hidden");
+    if (settlementStage) settlementStage.classList.add("hidden");
     isEndingTurn = false;
   }
 }
@@ -2436,7 +2888,7 @@ const TUTORIAL_STEPS = [
     device: "room",
     target: "#prop-calendar",
     title: "📅 結束回合：翻頁日曆（右下）",
-    body: "確認桌中紅綠預估沒變紅 → 點日曆結算下一天！\n經營擴產 ＋ 防災 ＋ 超頻 ＝ 稱霸電網",
+    body: "確認桌中紅綠預估沒變紅 → 點日曆看產線逐卡結算！\n經營擴產 ＋ 防災 ＋ 超頻 ＝ 稱霸電網",
     tip: "",
     nextLabel: "開始指揮！",
     showPrev: true,
@@ -2812,6 +3264,7 @@ function initTutorialUi() {
 }
 
 initAudioSettingsUi();
+initFastSettleUi();
 initJukeboxUi();
 initJitHintsUi();
 initTutorialUi();

@@ -535,11 +535,44 @@
     </div>
   </div>
 
-  <!-- 換日暗場過場層（點擊翻頁日曆觸發） -->
+  <!-- 換日暗場過場層（快速結算或無結算明細時使用） -->
   <div class="day-transition hidden" id="day-transition" aria-hidden="true">
     <div class="day-trans-card">
       <div class="day-trans-kicker">DAY SHIFT // SETTLING GRID</div>
       <div class="day-trans-text mono-num" id="day-trans-text">DAY 01 ➔ DAY 02</div>
+    </div>
+  </div>
+
+  <!-- Balatro 風格回合結束逐卡結算舞台 -->
+  <div class="settlement-stage hidden" id="settlement-stage" role="dialog" aria-modal="true" aria-label="回合結算演出">
+    <div class="settlement-panel" id="settlement-panel">
+      <div class="settle-head">
+        <div class="settle-kicker mono-num">GRID SETTLEMENT // OVERCLOCK SEQUENCE</div>
+        <h2 class="settle-day-title" id="settle-day-title">DAY 01 結算中</h2>
+        <div class="settle-skip-hint mono-num">點擊畫面 / Space / Enter / Esc 略過動畫</div>
+      </div>
+
+      <div class="settle-counters" id="settle-counters">
+        <div class="settle-cnt-box settle-cnt-money" id="settle-cnt-money-wrap">
+          <div class="settle-cnt-label">💰 金錢</div>
+          <div class="settle-cnt-val mono-num" id="settle-cnt-money">$0</div>
+          <div class="settle-cnt-pop mono-num" id="settle-pop-money" aria-hidden="true"></div>
+        </div>
+        <div class="settle-cnt-box settle-cnt-food" id="settle-cnt-food-wrap">
+          <div class="settle-cnt-label">🥗 糧食</div>
+          <div class="settle-cnt-val mono-num" id="settle-cnt-food">0</div>
+          <div class="settle-cnt-pop mono-num" id="settle-pop-food" aria-hidden="true"></div>
+        </div>
+        <div class="settle-cnt-box settle-cnt-power" id="settle-cnt-power-wrap">
+          <div class="settle-cnt-label">⚡ 電力</div>
+          <div class="settle-cnt-val mono-num" id="settle-cnt-power">0</div>
+          <div class="settle-cnt-pop mono-num" id="settle-pop-power" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="settle-bldg-row" id="settle-bldg-row"></div>
+      <div class="settle-special-row" id="settle-special-row"></div>
+      <div class="settle-status-line" id="settle-status-line">啟動產線結算序列...</div>
     </div>
   </div>
 
@@ -905,6 +938,11 @@
           <button type="button" class="btn btn-ghost btn-sm" id="btn-settings-bgm-next" title="下一首">⏭</button>
         </div>
       </div>
+
+      <label class="settings-toggle-row">
+        <input type="checkbox" id="chk-fast-settle" />
+        <span>⚡ 快速結算（略過逐卡結算動畫）</span>
+      </label>
 
       <div class="settings-menu-list">
         <button type="button" class="btn btn-ghost" id="btn-replay-tutorial">🎓 重看新手引導</button>

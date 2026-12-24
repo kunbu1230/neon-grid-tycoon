@@ -1065,15 +1065,30 @@ class GameEngine:
         farm_food_out = max(0, math.floor(raw_farm_food * (1.0 + ev_impact["farm_output_pct"])))
         gen_power_out = max(0, math.floor(raw_gen_power * (1.0 + ev_impact["gen_output_pct"])))
 
-        # 2. 農田與發電機維持費
+        # 2. 農田與發電機維持費與逐棟明細
         farm_oc = self._get_oc(player, "farm")
         gen_oc = self._get_oc(player, "generator")
 
+        farm_details: List[Dict[str, Any]] = []
+        gen_details: List[Dict[str, Any]] = []
         non_factory_money_upkeep = 0
         for b in player.buildings:
             bt = b["type"]
             lv = b["level"]
             if bt == "farm":
+                base_f = BUILDING_CONFIG["farm"]["output"][lv]["food"] + all_bonus + (1 if farm_spec >= 1 else 0)
+                if farm_oc["mode"] == "mult":
+                    base_f = math.ceil(base_f * farm_oc["mult"])
+                farm_details.append({
+                    "id": b["id"],
+                    "type": "farm",
+                    "level": lv,
+                    "name": BUILDING_CONFIG["farm"]["name"],
+                    "res": "food",
+                    "amount": base_f,
+                    "overclocked": farm_oc["mode"] != "none",
+                    "blackout": False,
+                })
                 up_m = BUILDING_CONFIG["farm"]["upkeep"][lv]["money"]
                 if farm_spec >= 2:
                     up_m = max(0, up_m - 1)
@@ -1081,6 +1096,19 @@ class GameEngine:
                     up_m = scale_oc_upkeep(up_m, farm_oc["up_mult"], farm_oc["reduction"])
                 non_factory_money_upkeep += up_m
             elif bt == "generator":
+                base_p = BUILDING_CONFIG["generator"]["output"][lv]["power"] + all_bonus + (1 if gen_spec >= 1 else 0)
+                if gen_oc["mode"] == "mult":
+                    base_p = math.ceil(base_p * gen_oc["mult"])
+                gen_details.append({
+                    "id": b["id"],
+                    "type": "generator",
+                    "level": lv,
+                    "name": BUILDING_CONFIG["generator"]["name"],
+                    "res": "power",
+                    "amount": base_p,
+                    "overclocked": gen_oc["mode"] != "none",
+                    "blackout": False,
+                })
                 up_m = BUILDING_CONFIG["generator"]["upkeep"][lv]["money"]
                 if gen_oc["mode"] == "mult":
                     up_m = scale_oc_upkeep(up_m, gen_oc["up_mult"], gen_oc["reduction"])
@@ -1094,6 +1122,7 @@ class GameEngine:
         fac = self._get_oc(player, "factory")
         monopoly = "disaster_monopoly" in player.round_buffs
 
+        factory_details: List[Dict[str, Any]] = []
         factory_money_out = 0
         factory_food_upkeep = 0
         factory_power_upkeep = 0
@@ -1110,6 +1139,16 @@ class GameEngine:
                     up_f = scale_oc_upkeep(up_f, fac["up_mult"], fac["reduction"])
                     up_p = scale_oc_upkeep(up_p, fac["up_mult"], fac["reduction"])
 
+                factory_details.append({
+                    "id": b["id"],
+                    "type": "factory",
+                    "level": lv,
+                    "name": BUILDING_CONFIG["factory"]["name"],
+                    "res": "money",
+                    "amount": out_m,
+                    "overclocked": fac["mode"] != "none",
+                    "blackout": False,
+                })
                 factory_money_out += out_m
                 factory_food_upkeep += up_f
                 factory_power_upkeep += up_p
@@ -1131,6 +1170,98 @@ class GameEngine:
             factory_money_out = 0
             factory_food_upkeep = 0
             factory_power_upkeep = 0
+
+        # 逐棟產出明細對齊（確保農田/發電/工廠逐卡加總 + 固定超頻精準等於最終群組產出）
+        def _align_group_outputs(
+            items: List[Dict[str, Any]],
+            flat_val: int,
+            target_total: int,
+            is_blackout: bool = False,
+        ) -> int:
+            if is_blackout:
+                for it in items:
+                    it["amount"] = 0
+                    it["blackout"] = True
+                return 0
+            raw_sum = sum(int(it["amount"]) for it in items) + int(flat_val)
+            if raw_sum == target_total:
+                return int(flat_val)
+            if raw_sum <= 0 or target_total <= 0:
+                for it in items:
+                    it["amount"] = 0
+                return 0
+            ratio = target_total / raw_sum
+            scaled_items = [max(0, math.floor(int(it["amount"]) * ratio)) for it in items]
+            scaled_flat = max(0, math.floor(int(flat_val) * ratio)) if flat_val > 0 else 0
+            rem = target_total - (sum(scaled_items) + scaled_flat)
+            if rem > 0:
+                if scaled_items:
+                    # 優先補回誤差至最後一棟（或可逐棟平均補 1）
+                    for i in range(rem):
+                        scaled_items[len(scaled_items) - 1 - (i % len(scaled_items))] += 1
+                elif flat_val > 0:
+                    scaled_flat += rem
+            elif rem < 0:
+                need = -rem
+                for idx in range(len(scaled_items) - 1, -1, -1):
+                    if need <= 0:
+                        break
+                    take = min(scaled_items[idx], need)
+                    scaled_items[idx] -= take
+                    need -= take
+                if need > 0 and scaled_flat > 0:
+                    scaled_flat = max(0, scaled_flat - need)
+            for it, val in zip(items, scaled_items):
+                it["amount"] = val
+            return scaled_flat
+
+        farm_flat_raw = farm_oc["flat_out"] if (farm_oc["mode"] == "flat" and farm_details) else 0
+        gen_flat_raw = gen_oc["flat_out"] if (gen_oc["mode"] == "flat" and gen_details) else 0
+        fac_flat_raw = fac["flat_out"] if (fac["mode"] == "flat" and factory_details) else 0
+
+        farm_flat_eff = _align_group_outputs(farm_details, farm_flat_raw, farm_food_out, False)
+        gen_flat_eff = _align_group_outputs(gen_details, gen_flat_raw, gen_power_out, False)
+        fac_flat_eff = _align_group_outputs(factory_details, fac_flat_raw, factory_money_out, blackout)
+        building_details = farm_details + gen_details + factory_details
+
+        overclock_info: Optional[Dict[str, Any]] = None
+        if player.overclock_card:
+            oc_card = player.overclock_card
+            tt = oc_card.get("target_type", "factory")
+            oc_state = {"farm": farm_oc, "generator": gen_oc, "factory": fac}.get(tt, fac)
+            eff_flat = {"farm": farm_flat_eff, "generator": gen_flat_eff, "factory": fac_flat_eff}.get(tt, 0)
+            res_map = {"farm": "food", "generator": "power", "factory": "money"}
+            overclock_info = {
+                "id": oc_card.get("id", ""),
+                "name": oc_card.get("name", ""),
+                "tier": oc_card.get("tier", "iron"),
+                "target_type": tt,
+                "oc_mode": oc_state.get("mode", "none"),
+                "mult": oc_state.get("mult", 1.0),
+                "flat_out": eff_flat,
+                "res": res_map.get(tt, "money"),
+            }
+
+        counter_info: Optional[Dict[str, Any]] = None
+        if player.counter_played:
+            ct = player.counter_played
+            counter_info = {
+                "id": ct.get("id", ""),
+                "name": ct.get("name", ""),
+                "tier": ct.get("tier", "iron"),
+                "attr": ct.get("attr", "money"),
+            }
+
+        event_info: Optional[Dict[str, Any]] = None
+        if self.current_event:
+            ev = self.current_event
+            event_info = {
+                "id": ev.get("id", ""),
+                "name": ev.get("name", ""),
+                "tier": ev.get("tier", "iron"),
+                "attr": ev.get("attr", "money"),
+                "competitive": bool(ev.get("competitive", False)),
+            }
 
         # 4. 生活消耗（依難度微調與封頂，生技專精 -1，方舟基因種子庫額外減免）
         dcfg = self.get_difficulty_cfg()
@@ -1186,6 +1317,22 @@ class GameEngine:
             warnings.append("💸 資金赤字：結算後金錢將為負值（結算歸零），營運空間將受限。")
 
         return {
+            "round": self.round,
+            "start": {
+                "money": player.money,
+                "food": player.food,
+                "power": player.power,
+            },
+            "end": {
+                "money": max(0, final_money),
+                "food": max(0, final_food),
+                "power": max(0, final_power),
+            },
+            "building_details": building_details,
+            "overclock_info": overclock_info,
+            "counter_info": counter_info,
+            "event_info": event_info,
+            "monopoly": monopoly,
             "factory_money_out": factory_money_out,
             "farm_food_out": farm_food_out,
             "ai_bonus_money": ai_bonus_money,

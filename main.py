@@ -370,8 +370,15 @@ class NeonGridHandler(BaseHTTPRequestHandler):
 
             if path == "/api/end_turn":
                 pid = int(data.get("player_id", 0))
+                prev_round = engine.round
+                prev_phase = engine.phase
                 ok, msg = engine.end_player_turn(pid)
-                self._send_json({"ok": ok, "message": msg, "state": engine.to_dict()})
+                settlement = None
+                if ok and (engine.round != prev_round or (prev_phase != "game_over" and engine.phase == "game_over")):
+                    actor = engine.get_player(pid)
+                    if actor and actor.last_round_summary:
+                        settlement = actor.last_round_summary
+                self._send_json({"ok": ok, "message": msg, "settlement": settlement, "state": engine.to_dict()})
                 return
 
         self._send_json({"ok": False, "message": "未知的 API 路徑"}, status=404)

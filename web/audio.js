@@ -1258,9 +1258,145 @@
   // Discover BGM file on load so status & metadata are ready right away
   refreshBgmSource();
 
+  function playComboPop(stepIndex = 0, kind = "money") {
+    if (settings.sfxMuted) return;
+    if (!ensureContext()) return;
+    const step = Math.min(18, Math.max(0, Number(stepIndex) || 0));
+    const pitch = Math.pow(2, step / 12);
+
+    if (kind === "food" || kind === "power") {
+      const base = kind === "food" ? 410 : 450;
+      tone({
+        type: "triangle",
+        freq: base * pitch,
+        freqEnd: base * pitch * 1.18,
+        dur: 0.11,
+        attack: 0.003,
+        gain: 0.2,
+      });
+      tone({
+        type: "sine",
+        freq: base * pitch * 2,
+        delay: 0.015,
+        dur: 0.075,
+        attack: 0.002,
+        gain: 0.09,
+      });
+      return;
+    }
+
+    if (kind === "money") {
+      fmTone({
+        type: "sine",
+        freq: 520 * pitch,
+        freqEnd: 560 * pitch,
+        modFreq: 1040 * pitch,
+        modIndex: 140,
+        dur: 0.16,
+        attack: 0.002,
+        gain: 0.19,
+      });
+      tone({
+        type: "sine",
+        freq: 1040 * pitch,
+        delay: 0.02,
+        dur: 0.09,
+        attack: 0.002,
+        gain: 0.08,
+      });
+      return;
+    }
+
+    if (kind === "mult") {
+      tone({
+        type: "sawtooth",
+        freq: 290 * pitch,
+        freqEnd: 620 * pitch,
+        dur: 0.17,
+        attack: 0.004,
+        filterType: "lowpass",
+        filterFreq: 1200,
+        filterEnd: 3800,
+        gain: 0.13,
+      });
+      tone({
+        type: "triangle",
+        freq: 440 * pitch,
+        delay: 0.04,
+        dur: 0.18,
+        attack: 0.004,
+        gain: 0.15,
+      });
+      tone({
+        type: "sine",
+        freq: 660 * pitch,
+        delay: 0.06,
+        dur: 0.16,
+        attack: 0.004,
+        gain: 0.11,
+      });
+      tone({
+        type: "sine",
+        freq: 880 * pitch,
+        delay: 0.08,
+        dur: 0.18,
+        attack: 0.004,
+        gain: 0.09,
+      });
+      return;
+    }
+
+    if (kind === "bonus") {
+      tone({ type: "sine", freq: 620 * pitch, dur: 0.1, attack: 0.002, gain: 0.17 });
+      tone({ type: "triangle", freq: 930 * pitch, delay: 0.055, dur: 0.14, attack: 0.002, gain: 0.17 });
+      return;
+    }
+
+    if (kind === "upkeep" || kind === "damage") {
+      tone({
+        type: "triangle",
+        freq: kind === "damage" ? 175 : 190,
+        freqEnd: kind === "damage" ? 72 : 95,
+        dur: kind === "damage" ? 0.18 : 0.12,
+        attack: 0.002,
+        gain: kind === "damage" ? 0.24 : 0.18,
+      });
+      noiseBurst({
+        color: "white",
+        dur: 0.035,
+        attack: 0.001,
+        filterType: "bandpass",
+        filterFreq: kind === "damage" ? 900 : 1200,
+        q: 1.4,
+        gain: kind === "damage" ? 0.16 : 0.11,
+      });
+      return;
+    }
+
+    if (kind === "shield") {
+      [587, 880, 1318].forEach((f, idx) => {
+        tone({
+          type: "sine",
+          freq: f,
+          delay: idx * 0.032,
+          dur: 0.2,
+          attack: 0.003,
+          gain: 0.14,
+        });
+      });
+      return;
+    }
+
+    if (kind === "settle_done") {
+      bellStrike(660, { dur: 0.48, gain: 0.2 });
+      return;
+    }
+  }
+
   window.NeonAudio = {
     unlock,
     play,
+    playComboPop,
     setContext,
     getSettings,
     setSfxVolume,

@@ -4277,6 +4277,383 @@ body.bg-mood-gold .room-window-mood {
   color: #fff;
 }
 
+/* --------------------------------------------------------------------------
+   Balatro 風格回合結束逐卡結算舞台
+   -------------------------------------------------------------------------- */
+.settlement-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 42%, rgba(20, 14, 48, 0.84), rgba(4, 3, 12, 0.94) 76%);
+  backdrop-filter: blur(6px);
+}
+
+.settlement-panel {
+  width: min(980px, 96vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 26px 20px;
+  background: linear-gradient(180deg, rgba(16, 13, 32, 0.97), rgba(9, 8, 22, 0.98));
+  border: 2px solid var(--pixel-outline);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 229, 255, 0.42),
+    0 0 42px rgba(0, 229, 255, 0.16),
+    8px 8px 0 rgba(3, 2, 10, 0.92);
+}
+
+.settle-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.settle-kicker {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--cyan);
+}
+
+.settle-day-title {
+  margin: 0;
+  font-family: var(--font-tech);
+  font-size: 1.55rem;
+  font-weight: 900;
+  color: #f4f8ff;
+  letter-spacing: 0.05em;
+}
+
+.settle-skip-hint {
+  font-size: 0.74rem;
+  color: rgba(182, 200, 232, 0.72);
+  margin-top: 2px;
+}
+
+.settle-counters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.settle-cnt-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  background: rgba(7, 6, 18, 0.88);
+  border: 2px solid rgba(110, 140, 190, 0.35);
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.settle-cnt-money { border-color: rgba(255, 209, 102, 0.52); }
+.settle-cnt-food { border-color: rgba(56, 239, 152, 0.52); }
+.settle-cnt-power { border-color: rgba(0, 229, 255, 0.52); }
+
+.settle-cnt-label {
+  font-family: var(--font-tech);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.settle-cnt-val {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.settle-cnt-money .settle-cnt-val { color: var(--gold); }
+.settle-cnt-food .settle-cnt-val { color: var(--emerald); }
+.settle-cnt-power .settle-cnt-val { color: var(--cyan); }
+
+.settle-cnt-box.is-bump {
+  transform: scale(1.07);
+}
+
+.settle-cnt-money.is-bump {
+  box-shadow: 0 0 22px rgba(255, 209, 102, 0.45);
+}
+
+.settle-cnt-food.is-bump {
+  box-shadow: 0 0 22px rgba(56, 239, 152, 0.42);
+}
+
+.settle-cnt-power.is-bump {
+  box-shadow: 0 0 22px rgba(0, 229, 255, 0.42);
+}
+
+.settle-cnt-box.is-shake {
+  animation: balatroShake 0.28s ease;
+  border-color: var(--red);
+  box-shadow: 0 0 22px rgba(255, 77, 109, 0.45);
+}
+
+.settle-cnt-pop {
+  position: absolute;
+  top: -10px;
+  right: 10px;
+  font-size: 0.96rem;
+  font-weight: 900;
+  opacity: 0;
+  pointer-events: none;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+.settle-cnt-pop.is-pos { color: #7dffb6; }
+.settle-cnt-pop.is-neg { color: #ff6b86; }
+.settle-cnt-pop.is-gold { color: #ffe07d; }
+.settle-cnt-pop.is-cyan { color: #7bf4ff; }
+
+.settle-cnt-pop.is-show {
+  animation: settleFloatUp 0.56s ease-out forwards;
+}
+
+.settle-bldg-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  min-height: 132px;
+  align-items: center;
+}
+
+.settle-bldg-card {
+  position: relative;
+  width: 96px;
+  height: 130px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5px;
+  background: rgba(13, 18, 34, 0.92);
+  border: 2px solid rgba(130, 150, 185, 0.4);
+  opacity: 0.34;
+  filter: saturate(0.45);
+  transform-origin: center bottom;
+  transition: opacity 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
+}
+
+.settle-bldg-card.tier-iron { border-color: rgba(155, 170, 195, 0.55); }
+.settle-bldg-card.tier-bronze { border-color: rgba(217, 142, 78, 0.72); }
+.settle-bldg-card.tier-silver { border-color: rgba(196, 224, 255, 0.85); }
+.settle-bldg-card.tier-gold { border-color: rgba(255, 212, 92, 0.95); }
+
+.settle-bldg-card.is-lit {
+  opacity: 1;
+  filter: saturate(1.1);
+}
+
+.settle-bldg-card.is-overclocked.is-lit {
+  box-shadow: 0 0 18px rgba(255, 59, 154, 0.45);
+}
+
+.settle-bldg-card.settle-card-pop {
+  animation: balatroPop 0.32s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+}
+
+.settle-bldg-card.settle-card-shake {
+  opacity: 1;
+  filter: grayscale(0.4) saturate(0.6);
+  border-color: var(--red);
+  box-shadow: 0 0 18px rgba(255, 77, 109, 0.45);
+  animation: balatroShake 0.3s ease;
+}
+
+.settle-card-art {
+  width: 100%;
+  height: 76px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #070a14;
+}
+
+.settle-card-name {
+  margin-top: 4px;
+  font-family: var(--font-tech);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #e4eeff;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.settle-card-tier {
+  font-size: 0.65rem;
+  color: var(--text-dim);
+}
+
+.settle-card-badge {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.7);
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #050a10;
+  background: #7bf4ff;
+  border: 1.5px solid #04030b;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settle-card-badge.badge-money { background: var(--gold); color: #191002; }
+.settle-card-badge.badge-food { background: var(--emerald); color: #021a10; }
+.settle-card-badge.badge-power { background: var(--cyan); color: #02151a; }
+.settle-card-badge.badge-danger { background: var(--red); color: #fff; }
+.settle-card-badge.badge-mult { background: var(--magenta); color: #fff; }
+
+.settle-card-badge.is-show {
+  opacity: 1;
+  animation: settleFloatUpCard 0.42s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+.settle-special-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+}
+
+.settle-special-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(14, 18, 36, 0.94);
+  border: 2px solid rgba(130, 160, 210, 0.45);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #e8f2ff;
+  opacity: 0;
+  transform: translateY(8px) scale(0.92);
+}
+
+.settle-special-chip.is-lit {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  animation: balatroPop 0.3s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+.settle-special-chip.chip-oc {
+  border-color: var(--magenta);
+  box-shadow: 0 0 18px rgba(255, 59, 154, 0.36);
+}
+
+.settle-special-chip.chip-bonus {
+  border-color: var(--gold);
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.32);
+}
+
+.settle-special-chip.chip-upkeep {
+  border-color: rgba(255, 130, 110, 0.72);
+  color: #ffd3cc;
+}
+
+.settle-special-chip.chip-shield {
+  border-color: var(--emerald);
+  box-shadow: 0 0 18px rgba(56, 239, 152, 0.36);
+  color: #b8ffda;
+}
+
+.settle-special-chip.chip-damage {
+  border-color: var(--red);
+  box-shadow: 0 0 18px rgba(255, 77, 109, 0.42);
+  color: #ffc2ce;
+  animation: balatroShake 0.3s ease forwards;
+}
+
+.settle-chip-art {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.settle-status-line {
+  text-align: center;
+  min-height: 24px;
+  font-family: var(--font-tech);
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.settle-status-line.is-danger { color: #ff6b86; }
+.settle-status-line.is-gold { color: var(--gold); }
+.settle-status-line.is-ok { color: #7dffb6; }
+
+@keyframes balatroPop {
+  0% { transform: scale(0.92) rotate(-2deg); }
+  45% { transform: scale(1.13) rotate(2.5deg); }
+  75% { transform: scale(0.98) rotate(-1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes balatroShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px) rotate(-1.5deg); }
+  40% { transform: translateX(6px) rotate(1.5deg); }
+  60% { transform: translateX(-4px) rotate(-1deg); }
+  80% { transform: translateX(4px) rotate(1deg); }
+}
+
+@keyframes settleFloatUp {
+  0% { opacity: 0; transform: translateY(6px) scale(0.85); }
+  25% { opacity: 1; transform: translateY(-4px) scale(1.12); }
+  100% { opacity: 0; transform: translateY(-20px) scale(0.95); }
+}
+
+@keyframes settleFloatUpCard {
+  0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.75); }
+  55% { opacity: 1; transform: translateX(-50%) translateY(-4px) scale(1.08); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(-2px) scale(1); }
+}
+
+@media (max-width: 680px) {
+  .settlement-panel {
+    padding: 16px 14px;
+  }
+  .settle-counters {
+    gap: 8px;
+  }
+  .settle-cnt-val {
+    font-size: 1.35rem;
+  }
+  .settle-bldg-card {
+    width: 78px;
+    height: 112px;
+  }
+  .settle-card-art {
+    height: 62px;
+  }
+}
+
 .settings-modal-card {
   max-width: 390px;
   border-radius: 2px;
@@ -4341,6 +4718,29 @@ body.bg-mood-gold .room-window-mood {
   font-size: 0.76rem;
   font-weight: 700;
   color: var(--text);
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+  background: rgba(8, 6, 18, 0.62);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  border-radius: 2px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.settings-toggle-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cyan);
+  cursor: pointer;
 }
 
 .settings-menu-list {
