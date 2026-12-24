@@ -83,6 +83,24 @@ body {
   image-rendering: crisp-edges;
 }
 
+.px-ico {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 1px 0 rgba(5, 3, 14, 0.72));
+}
+
+.comp-tab-btn .px-ico,
+.gear-btn .px-ico,
+.device-res-pill .px-ico,
+.attr-badge .px-ico {
+  vertical-align: -0.22em;
+}
+
 .cyber-bg {
   position: fixed;
   inset: 0;
