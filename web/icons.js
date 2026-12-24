@@ -27,6 +27,9 @@
     d: "#3a4660", // 深鋼灰
     H: "#ffffff", // 純白高光
     B: "#1c1638", // 深藍黑內底
+    T: "#d4843a", // 烘焙金棕外皮
+    t: "#8a481a", // 外皮陰影與刻痕
+    L: "#f7dba0", // 溫潤麵包內層
   };
 
   // 每張皆為 16 行 × 16 字元（'.' 為透明）
@@ -51,21 +54,21 @@
       ".....KKKKKK.....",
     ],
     food: [
-      ".....KKKKKK.....",
-      "....KSSSSSSK....",
-      "....KssssssK....",
-      ".....KBBBBK.....",
-      "....KBGGGGGK....",
-      "...KBGllGGGGK...",
-      "...KBGlGGGGgK...",
-      "...KBGGGGGGgK...",
-      "...KBGllGGGgK...",
-      "...KBGGGGGGgK...",
-      "...KBGGgggggK...",
-      "...KBGggggggK...",
-      "...KBBBBBBBBK...",
-      "....KddddddK....",
-      ".....KKKKKK.....",
+      "................",
+      "................",
+      "....KKKKKKKK....",
+      "..KKTTWWTTTTKK..",
+      ".KTWTTtTTtTTTtK.",
+      "KTWTTtTTtTTTtTTK",
+      "KTWWTTTTTTtTTttK",
+      "KTLLTTTTTTTtTttK",
+      "KLLLLLLLLLLTTttK",
+      "KLLLLLLLLLLTTttK",
+      "KLLTTTTTTLLTTttK",
+      "KtTTTTTTTTTttttK",
+      ".KttttttttttttK.",
+      "..KKKKKKKKKKKK..",
+      "................",
       "................",
     ],
     power: [
