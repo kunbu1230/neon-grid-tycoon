@@ -1962,8 +1962,8 @@ function playSettlementShowcase(settle, nextState) {
       let stepIdx = 0;
       let delayMs = 440;
       const nextDelay = () => {
-        const d = delayMs;
-        delayMs = Math.max(190, delayMs - 22);
+        const d = Math.round(delayMs);
+        delayMs = Math.max(115, delayMs * 0.84);
         return d;
       };
 
@@ -1993,14 +1993,14 @@ function playSettlementShowcase(settle, nextState) {
           if (!isMult && oc.flat_out > 0) {
             applyDelta(oc.res || grp.res, oc.flat_out, grp.popCls);
           }
-          await waitStep(nextDelay() + 180);
+          await waitStep(nextDelay() + 130);
           if (skipped) return;
         }
 
         if (grp.type === "factory" && settle.monopoly && !settle.blackout) {
           appendChip({ cls: "chip-bonus", text: "🏆 金融豁免（工廠 +25%）" });
           playComboPop(stepIdx++, "bonus");
-          await waitStep(nextDelay() + 120);
+          await waitStep(nextDelay() + 80);
           if (skipped) return;
         }
 
@@ -2042,7 +2042,7 @@ function playSettlementShowcase(settle, nextState) {
         applyDelta("money", arbM, "is-gold");
         setStatus(`專精變現：餘電換得 +$${arbM}`, "is-gold");
         playComboPop(stepIdx++, "bonus");
-        await waitStep(nextDelay() + 120);
+        await waitStep(nextDelay() + 80);
         if (skipped) return;
       }
 
@@ -2052,7 +2052,7 @@ function playSettlementShowcase(settle, nextState) {
         applyDelta("money", fArbM, "is-gold");
         setStatus(`專精變現：餘糧換得 +$${fArbM}`, "is-gold");
         playComboPop(stepIdx++, "bonus");
-        await waitStep(nextDelay() + 120);
+        await waitStep(nextDelay() + 80);
         if (skipped) return;
       }
 
@@ -2075,7 +2075,7 @@ function playSettlementShowcase(settle, nextState) {
         if (upP > 0) applyDelta("power", -upP, "is-neg");
         setStatus("扣除建築維持費與市民生活耗糧");
         playComboPop(stepIdx++, "upkeep");
-        await waitStep(nextDelay() + 180);
+        await waitStep(nextDelay() + 130);
         if (skipped) return;
       }
 
@@ -2120,7 +2120,7 @@ function playSettlementShowcase(settle, nextState) {
           setStatus(`事件結算：${ev.name}`);
           playComboPop(stepIdx++, "bonus");
         }
-        await waitStep(nextDelay() + 260);
+        await waitStep(nextDelay() + 190);
         if (skipped) return;
       }
 
@@ -2144,7 +2144,7 @@ function playSettlementShowcase(settle, nextState) {
         playComboPop(stepIdx++, "settle_done");
       }
 
-      await waitStep(settle.will_eliminate ? 1400 : 1100);
+      await waitStep(settle.will_eliminate ? 1250 : 900);
       finish();
     })();
   });
