@@ -107,6 +107,11 @@ MIME_TYPES = {
 }
 
 BGM_EXTENSIONS = {".mp3", ".m4a", ".ogg", ".webm", ".opus", ".wav", ".aac", ".flac", ".mp4"}
+CACHEABLE_ASSET_EXTS = {
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg", ".ico",
+    ".woff2", ".woff", ".ttf",
+    ".mp3", ".m4a", ".ogg", ".webm", ".opus", ".wav", ".aac", ".flac", ".mp4",
+}
 STREAM_CHUNK_SIZE = 65536
 
 
@@ -183,9 +188,20 @@ class NeonGridHandler(BaseHTTPRequestHandler):
         if not filepath.exists() or not filepath.is_file():
             self.send_error(404, "File not found")
             return
-        file_size = filepath.stat().st_size
-        mime = MIME_TYPES.get(filepath.suffix.lower(), "application/octet-stream")
+        stat = filepath.stat()
+        file_size = stat.st_size
+        suffix = filepath.suffix.lower()
+        is_cacheable = suffix in CACHEABLE_ASSET_EXTS
+        etag = f'"{stat.st_mtime_ns:x}-{file_size:x}"'
+        mime = MIME_TYPES.get(suffix, "application/octet-stream")
         range_header = self.headers.get("Range")
+
+        if is_cacheable and not range_header and self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.end_headers()
+            return
 
         if not head_only and range_header and range_header.startswith("bytes="):
             spec = range_header[6:].split(",")[0].strip()
@@ -219,7 +235,11 @@ class NeonGridHandler(BaseHTTPRequestHandler):
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
             self.send_header("Content-Length", str(length))
-            self.send_header("Cache-Control", "no-cache")
+            if is_cacheable:
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("ETag", etag)
+            else:
+                self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             try:
                 with filepath.open("rb") as f:
@@ -239,7 +259,11 @@ class NeonGridHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", mime)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(file_size))
-        self.send_header("Cache-Control", "no-store")
+        if is_cacheable:
+            self.send_header("Cache-Control", "public, max-age=86400")
+            self.send_header("ETag", etag)
+        else:
+            self.send_header("Cache-Control", "no-store")
         if set_cookie:
             self.send_header("Set-Cookie", f"{SESSION_COOKIE}={set_cookie}; Path=/; HttpOnly; SameSite=Lax")
         self.end_headers()

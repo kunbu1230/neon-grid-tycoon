@@ -965,29 +965,34 @@
   let observer = null;
   let isMutating = false;
 
+  function processSubtree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      replaceTextNode(root);
+    } else {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let cur;
+      while ((cur = walker.nextNode())) {
+        if (cur.nodeValue) {
+          emojiPattern.lastIndex = 0;
+          if (emojiPattern.test(cur.nodeValue) && !shouldSkipParent(cur)) {
+            nodes.push(cur);
+          }
+        }
+      }
+      for (let i = 0; i < nodes.length; i++) {
+        replaceTextNode(nodes[i]);
+      }
+    }
+  }
+
   function replaceInNode(root) {
     if (!root || isMutating) return;
     isMutating = true;
     if (observer) observer.disconnect();
     try {
-      if (root.nodeType === 3) {
-        replaceTextNode(root);
-      } else {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        const nodes = [];
-        let cur;
-        while ((cur = walker.nextNode())) {
-          if (cur.nodeValue) {
-            emojiPattern.lastIndex = 0;
-            if (emojiPattern.test(cur.nodeValue) && !shouldSkipParent(cur)) {
-              nodes.push(cur);
-            }
-          }
-        }
-        for (let i = 0; i < nodes.length; i++) {
-          replaceTextNode(nodes[i]);
-        }
-      }
+      processSubtree(root);
     } finally {
       if (observer && document.body) {
         observer.observe(document.body, {
@@ -1004,15 +1009,28 @@
     if (!document.body) return;
     observer = new MutationObserver((mutations) => {
       if (isMutating) return;
-      for (let i = 0; i < mutations.length; i++) {
-        const m = mutations[i];
-        if (m.type === "characterData") {
-          replaceInNode(m.target);
-        } else if (m.addedNodes && m.addedNodes.length) {
-          for (let j = 0; j < m.addedNodes.length; j++) {
-            replaceInNode(m.addedNodes[j]);
+      isMutating = true;
+      observer.disconnect();
+      try {
+        for (let i = 0; i < mutations.length; i++) {
+          const m = mutations[i];
+          if (m.type === "characterData") {
+            processSubtree(m.target);
+          } else if (m.addedNodes && m.addedNodes.length) {
+            for (let j = 0; j < m.addedNodes.length; j++) {
+              processSubtree(m.addedNodes[j]);
+            }
           }
         }
+      } finally {
+        if (observer && document.body) {
+          observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+          });
+        }
+        isMutating = false;
       }
     });
     replaceInNode(document.body);

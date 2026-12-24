@@ -80,6 +80,8 @@ let activeCompTab = "shop"; // "shop" | "tech" | "finance" | "standings" | "logs
 let handDrawerOpen = false;
 let lastTurnKey = null;
 let isEndingTurn = false;
+let actionInFlight = false;
+let lastActionFeedback = null;
 let gameoverSfxPlayed = false;
 let bgMood = "ops"; // "ops" | "event" | "gold"
 const lastHudVals = { money: null, food: null, power: null, shop_money: null };
@@ -109,6 +111,7 @@ const handDrawerBackdrop = document.getElementById("hand-drawer-backdrop");
 const dayTransition = document.getElementById("day-transition");
 const dayTransText = document.getElementById("day-trans-text");
 const settlementStage = document.getElementById("settlement-stage");
+const btnSettleSkip = document.getElementById("btn-settle-skip");
 const settleDayTitle = document.getElementById("settle-day-title");
 const settleCntMoney = document.getElementById("settle-cnt-money");
 const settleCntFood = document.getElementById("settle-cnt-food");
@@ -168,9 +171,21 @@ function showToast(message, kind = "info") {
 }
 
 async function apiPost(url, payload, opts = {}) {
+  const isAction = url === "/api/action";
+  if (isAction) {
+    if (actionInFlight) return null;
+    actionInFlight = true;
+    if (opts.triggerEl) opts.triggerEl.classList.add("is-busy");
+    playSfx("ui_click");
+  }
+
   const playedCardType =
     payload && payload.action === "play_card"
       ? currentState?.active_player?.hand?.[payload.hand_index]?.card_type || null
+      : null;
+  const prevBuildingIds =
+    isAction && payload && payload.action === "build"
+      ? new Set((currentState?.active_player?.buildings || []).map((b) => b.id))
       : null;
 
   try {
@@ -185,13 +200,25 @@ async function apiPost(url, payload, opts = {}) {
       if (data.message) showToast(data.message, "error");
     } else {
       if (data.message && !opts.silentSuccess) showToast(data.message, "success");
-      if (url === "/api/action" && payload) {
-        if (payload.action === "buy_shop") playSfx("buy_card");
-        else if (payload.action === "refresh_shop") playSfx("refresh_shop");
-        else if (payload.action === "build") playSfx("build");
-        else if (payload.action === "upgrade") playSfx("upgrade");
-        else if (payload.action === "tech" || payload.action === "upgrade_spec") playSfx("tech_up");
-        else if (payload.action === "play_card") {
+      if (isAction && payload) {
+        if (payload.action === "buy_shop") {
+          playSfx("buy_card");
+          lastActionFeedback = { kind: "buy", shopIndex: payload.shop_index };
+        } else if (payload.action === "refresh_shop") {
+          playSfx("refresh_shop");
+          lastActionFeedback = { kind: "refresh" };
+        } else if (payload.action === "build") {
+          playSfx("build");
+          const newBldg = (data.state?.active_player?.buildings || []).find(
+            (b) => prevBuildingIds && !prevBuildingIds.has(b.id)
+          );
+          lastActionFeedback = { kind: "build", buildingId: newBldg?.id ?? null };
+        } else if (payload.action === "upgrade") {
+          playSfx("upgrade");
+          lastActionFeedback = { kind: "upgrade", buildingId: payload.building_id };
+        } else if (payload.action === "tech" || payload.action === "upgrade_spec") {
+          playSfx("tech_up");
+        } else if (payload.action === "play_card") {
           playSfx(playedCardType === "counter" ? "play_counter" : "play_overclock");
         }
       }
@@ -205,6 +232,11 @@ async function apiPost(url, payload, opts = {}) {
     playSfx("error");
     showToast(`連線錯誤：${err.message}`, "error");
     return null;
+  } finally {
+    if (isAction) {
+      actionInFlight = false;
+      if (opts.triggerEl) opts.triggerEl.classList.remove("is-busy");
+    }
   }
 }
 
@@ -334,6 +366,9 @@ function applyCompTab() {
   if (winPath) {
     winPath.textContent = COMP_WIN_PATHS[activeCompTab] || "C:\\NEON\\TERMINAL.EXE";
   }
+  if (activeDevice === "computer" && currentState && currentState.active_player) {
+    renderActiveCompPane();
+  }
 }
 
 function applyDeviceState() {
@@ -400,7 +435,8 @@ function openDevice(device, compTab) {
     maybeShowCompTabJitHint();
   }
   if (currentState && currentState.active_player) {
-    renderHand();
+    renderVisibleDevice();
+    if (handDrawerOpen) renderHand();
   }
   if (typeof onTutorialDeviceOpened === "function") {
     onTutorialDeviceOpened(target);
@@ -718,6 +754,28 @@ function renderRoomProps() {
   }
 }
 
+function renderActiveCompPane() {
+  if (!currentState || !currentState.active_player) return;
+  if (activeCompTab === "shop") renderShop();
+  else if (activeCompTab === "tech") renderTech();
+  else if (activeCompTab === "finance") renderPreview();
+  else if (activeCompTab === "standings") renderStandings();
+  else if (activeCompTab === "logs") renderLogs();
+}
+
+function renderVisibleDevice() {
+  if (!currentState || !currentState.active_player) return;
+  if (activeDevice === "tv") {
+    renderEvents();
+    renderEventStageActions();
+  } else if (activeDevice === "computer") {
+    renderCommander();
+    renderActiveCompPane();
+  } else if (activeDevice === "diorama") {
+    renderBuildings();
+  }
+}
+
 function renderAll() {
   if (!currentState) return;
 
@@ -729,6 +787,7 @@ function renderAll() {
     closeSettingsModal();
     if (typeof closeTutorial === "function") closeTutorial(false);
     openTitleScreen();
+    lastActionFeedback = null;
     return;
   }
 
@@ -760,16 +819,10 @@ function renderAll() {
 
   applyDeviceState();
   renderRoomProps();
-  renderEvents();
-  renderEventStageActions();
-  renderShop();
-  renderBuildings();
-  renderTech();
   renderPreview();
-  renderStandings();
   renderCommander();
-  renderLogs();
-  renderHand();
+  renderVisibleDevice();
+  if (handDrawerOpen) renderHand();
 
   if (currentState.phase === "game_over") {
     if (typeof closeTutorial === "function") closeTutorial(false);
@@ -777,6 +830,8 @@ function renderAll() {
   } else {
     if (typeof checkTutorialRound2 === "function") checkTutorialRound2();
   }
+
+  lastActionFeedback = null;
 }
 
 function personaAvatarUrl(persona) {
@@ -993,12 +1048,17 @@ function renderEventStageActions() {
     const matchTag = getCounterMatchTag(c.attr, cur, nxt);
     const footer = `<button type="button" class="btn btn-cyan btn-sm" style="width:100%">🛡️ 立即打出防禦</button>`;
     div.innerHTML = buildCardInnerHtml(c, "", matchTag, footer);
-    div.querySelector("button").addEventListener("click", () => {
-      apiPost("/api/action", {
-        player_id: p.id,
-        action: "play_card",
-        hand_index: idx,
-      });
+    const actBtn = div.querySelector("button");
+    actBtn.addEventListener("click", () => {
+      apiPost(
+        "/api/action",
+        {
+          player_id: p.id,
+          action: "play_card",
+          hand_index: idx,
+        },
+        { triggerEl: actBtn }
+      );
     });
     grid.appendChild(div);
   });
@@ -1068,13 +1128,25 @@ function renderShop() {
 
       div.innerHTML = buildCardInnerHtml(c, modeTag, matchTag, footerHtml);
 
+      if (lastActionFeedback?.kind === "buy" && slot.sold && lastActionFeedback.shopIndex === slot.index) {
+        div.classList.add("action-stamp-in");
+      } else if (lastActionFeedback?.kind === "refresh" && gridId === "shop-grid-counter") {
+        div.classList.add("action-card-deal");
+        div.style.animationDelay = `${slots.indexOf(slot) * 45}ms`;
+      }
+
       if (!slot.sold && slot.can_buy) {
-        div.querySelector("button").addEventListener("click", () => {
-          apiPost("/api/action", {
-            player_id: p.id,
-            action: "buy_shop",
-            shop_index: slot.index,
-          });
+        const buyBtn = div.querySelector("button");
+        buyBtn.addEventListener("click", () => {
+          apiPost(
+            "/api/action",
+            {
+              player_id: p.id,
+              action: "buy_shop",
+              shop_index: slot.index,
+            },
+            { triggerEl: buyBtn }
+          );
         });
       }
       grid.appendChild(div);
@@ -1208,11 +1280,15 @@ function renderHand() {
 
     const btn = div.querySelector("button");
     btn.addEventListener("click", () => {
-      apiPost("/api/action", {
-        player_id: p.id,
-        action: "play_card",
-        hand_index: idx,
-      });
+      apiPost(
+        "/api/action",
+        {
+          player_id: p.id,
+          action: "play_card",
+          hand_index: idx,
+        },
+        { triggerEl: btn }
+      );
     });
 
     grid.appendChild(div);
@@ -1294,6 +1370,10 @@ function renderBuildings() {
 
       const artKey = `${btype}_lv${b.level}`;
       const hasCardArt = BLDG_CARD_ART.has(artKey);
+      const isActionPop =
+        (lastActionFeedback?.kind === "build" || lastActionFeedback?.kind === "upgrade") &&
+        lastActionFeedback.buildingId === b.id;
+      const popCls = isActionPop ? " action-pop-in" : "";
       const faceInnerHtml = `
         <div class="tcg-top-badges">
           <span class="attr-badge mono-num">#${idx + 1}</span>
@@ -1307,7 +1387,7 @@ function renderBuildings() {
 
       if (hasCardArt) {
         slotsHtml += `
-          <div class="card-box card-tcg bldg-slot-card card-tier-${tierKey} bldg-lv-${b.level}">
+          <div class="card-box card-tcg bldg-slot-card card-tier-${tierKey} bldg-lv-${b.level}${popCls}">
             <div class="tcg-face">
               <img src="/assets/buildings/bldg_${artKey}.jpg" class="pixel-art tcg-bg" alt="${cfg.name} ${levelTierLabel(b.level)}" />
               ${faceInnerHtml}
@@ -1317,7 +1397,7 @@ function renderBuildings() {
         `;
       } else {
         slotsHtml += `
-          <div class="card-box card-tcg bldg-slot-card bldg-slot-fallback card-tier-${tierKey} bldg-lv-${b.level}">
+          <div class="card-box card-tcg bldg-slot-card bldg-slot-fallback card-tier-${tierKey} bldg-lv-${b.level}${popCls}">
             <div class="tcg-face bldg-fallback-face">
               <div class="bldg-fallback-window">
                 <img src="/assets/buildings/bldg_${btype}.jpg" class="pixel-art bldg-fallback-img" alt="${cfg.name} ${levelTierLabel(b.level)}" />
@@ -1364,21 +1444,29 @@ function renderBuildings() {
 
   grid.querySelectorAll(".btn-build").forEach((btn) => {
     btn.addEventListener("click", () => {
-      apiPost("/api/action", {
-        player_id: p.id,
-        action: "build",
-        btype: btn.dataset.btype,
-      });
+      apiPost(
+        "/api/action",
+        {
+          player_id: p.id,
+          action: "build",
+          btype: btn.dataset.btype,
+        },
+        { triggerEl: btn }
+      );
     });
   });
 
   grid.querySelectorAll(".btn-upgrade").forEach((btn) => {
     btn.addEventListener("click", () => {
-      apiPost("/api/action", {
-        player_id: p.id,
-        action: "upgrade",
-        building_id: Number(btn.dataset.bid),
-      });
+      apiPost(
+        "/api/action",
+        {
+          player_id: p.id,
+          action: "upgrade",
+          building_id: Number(btn.dataset.bid),
+        },
+        { triggerEl: btn }
+      );
     });
   });
 }
@@ -1522,17 +1610,21 @@ function renderTech() {
   const btn = document.getElementById("btn-upgrade-tech");
   if (btn) {
     btn.addEventListener("click", () => {
-      apiPost("/api/action", { player_id: p.id, action: "tech" });
+      apiPost("/api/action", { player_id: p.id, action: "tech" }, { triggerEl: btn });
     });
   }
 
   body.querySelectorAll(".btn-spec-up").forEach((sbtn) => {
     sbtn.addEventListener("click", () => {
-      apiPost("/api/action", {
-        player_id: p.id,
-        action: "upgrade_spec",
-        btype: sbtn.dataset.btype,
-      });
+      apiPost(
+        "/api/action",
+        {
+          player_id: p.id,
+          action: "upgrade_spec",
+          btype: sbtn.dataset.btype,
+        },
+        { triggerEl: sbtn }
+      );
     });
   });
 }
@@ -1850,13 +1942,16 @@ function playSettlementShowcase(settle, nextState) {
         clearTimeout(activeTimer);
         activeTimer = null;
       }
-      settlementStage.removeEventListener("click", onSkip);
+      if (btnSettleSkip) btnSettleSkip.removeEventListener("click", onSkip);
       window.removeEventListener("keydown", onKeySkip, true);
       settlementStage.classList.add("hidden");
       resolve();
     }
 
+    const openedAt = performance.now();
+
     function onSkip(e) {
+      if (performance.now() - openedAt < 380) return;
       if (e) e.stopPropagation();
       skipped = true;
       if (activeTimer) {
@@ -1955,7 +2050,7 @@ function playSettlementShowcase(settle, nextState) {
     }
 
     settlementStage.classList.remove("hidden");
-    settlementStage.addEventListener("click", onSkip);
+    if (btnSettleSkip) btnSettleSkip.addEventListener("click", onSkip);
     window.addEventListener("keydown", onKeySkip, true);
 
     (async () => {
@@ -1963,7 +2058,7 @@ function playSettlementShowcase(settle, nextState) {
       let delayMs = 440;
       const nextDelay = () => {
         const d = Math.round(delayMs);
-        delayMs = Math.max(115, delayMs * 0.84);
+        delayMs = Math.max(155, delayMs * 0.84);
         return d;
       };
 
@@ -2361,12 +2456,17 @@ if (handDrawerBackdrop) {
   });
 }
 
-document.getElementById("btn-refresh-shop").addEventListener("click", () => {
+const btnRefreshShop = document.getElementById("btn-refresh-shop");
+btnRefreshShop.addEventListener("click", () => {
   if (!currentState || currentState.active_player_id === null) return;
-  apiPost("/api/action", {
-    player_id: currentState.active_player_id,
-    action: "refresh_shop",
-  });
+  apiPost(
+    "/api/action",
+    {
+      player_id: currentState.active_player_id,
+      action: "refresh_shop",
+    },
+    { triggerEl: btnRefreshShop }
+  );
 });
 
 // 系統選單與規則／結算彈窗

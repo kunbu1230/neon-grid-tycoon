@@ -4288,12 +4288,12 @@ body.bg-mood-gold .room-window-mood {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  cursor: pointer;
   background: radial-gradient(circle at 50% 42%, rgba(20, 14, 48, 0.84), rgba(4, 3, 12, 0.94) 76%);
   backdrop-filter: blur(6px);
 }
 
 .settlement-panel {
+  position: relative;
   width: min(980px, 96vw);
   max-height: 90vh;
   overflow-y: auto;
@@ -4307,6 +4307,15 @@ body.bg-mood-gold .room-window-mood {
     inset 0 0 0 1px rgba(0, 229, 255, 0.42),
     0 0 42px rgba(0, 229, 255, 0.16),
     8px 8px 0 rgba(3, 2, 10, 0.92);
+}
+
+.settle-skip-btn {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 0.78rem;
+  padding: 5px 10px;
+  z-index: 2;
 }
 
 .settle-head {
@@ -4651,6 +4660,74 @@ body.bg-mood-gold .room-window-mood {
   }
   .settle-card-art {
     height: 62px;
+  }
+  .settle-skip-btn {
+    top: 10px;
+    right: 10px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   即時點擊忙碌態與單卡操作回饋動畫
+   -------------------------------------------------------------------------- */
+.btn.is-busy,
+.bldg-empty-card.is-busy {
+  pointer-events: none;
+  opacity: 0.72;
+  transform: translate(1px, 1px);
+  filter: brightness(0.92);
+}
+
+.action-pop-in {
+  animation: actionPopIn 0.32s cubic-bezier(0.22, 1.4, 0.36, 1) forwards;
+}
+
+.action-stamp-in {
+  animation: actionStampIn 0.3s ease-out forwards;
+}
+
+.action-card-deal {
+  animation: actionCardDeal 0.24s ease-out backwards;
+}
+
+@keyframes actionPopIn {
+  0% {
+    transform: scale(0.9);
+    box-shadow: 0 0 0 rgba(0, 229, 255, 0);
+  }
+  55% {
+    transform: scale(1.06);
+    box-shadow: 0 0 22px rgba(0, 229, 255, 0.55);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: none;
+  }
+}
+
+@keyframes actionStampIn {
+  0% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 rgba(255, 209, 102, 0);
+  }
+  40% {
+    transform: scale(0.96);
+    box-shadow: 0 0 20px rgba(255, 209, 102, 0.55);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: none;
+  }
+}
+
+@keyframes actionCardDeal {
+  0% {
+    opacity: 0.2;
+    transform: translateY(-10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
