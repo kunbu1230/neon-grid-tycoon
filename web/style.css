@@ -871,6 +871,31 @@ body.bg-mood-gold .room-window-mood {
   padding-bottom: 6px;
 }
 
+.shop-wallet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgba(245, 183, 0, 0.14);
+  border: 1.5px solid rgba(245, 183, 0, 0.62);
+  box-shadow: 0 0 12px rgba(245, 183, 0, 0.18);
+  white-space: nowrap;
+}
+
+.shop-wallet-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #ffe28a;
+}
+
+.shop-wallet-val {
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 0 8px rgba(245, 183, 0, 0.35);
+}
+
 .device-computer .shop-zones {
   gap: 10px;
 }
@@ -3430,6 +3455,10 @@ body.bg-mood-gold .room-window-mood {
   border-radius: 2px;
   background: rgba(6, 12, 24, 0.85);
   border: 1px solid rgba(0, 229, 255, 0.3);
+}
+
+.device-res-pill.money {
+  border-color: rgba(245, 183, 0, 0.48);
 }
 
 .device-res-pill.money strong { color: var(--gold); }

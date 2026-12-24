@@ -82,7 +82,7 @@ let lastTurnKey = null;
 let isEndingTurn = false;
 let gameoverSfxPlayed = false;
 let bgMood = "ops"; // "ops" | "event" | "gold"
-const lastHudVals = { money: null, food: null, power: null };
+const lastHudVals = { money: null, food: null, power: null, shop_money: null };
 
 function playSfx(name) {
   if (window.NeonAudio && typeof window.NeonAudio.play === "function") {
@@ -521,8 +521,12 @@ function renderRoomProps() {
     pillPower.classList.toggle("res-warn", Boolean(!pv?.blackout && p.power >= 2 && p.power <= 3));
   }
 
-  // 2. 裝置頂部資源條同步
+  // 2. 裝置頂部資源條與交易所錢包同步
   [
+    ["comp-top-money", p.money],
+    ["comp-top-food", p.food],
+    ["comp-top-power", p.power],
+    ["comp-top-tech", levelTierLabel(p.tech_level)],
     ["comp-res-money", p.money],
     ["comp-res-food", p.food],
     ["comp-res-power", p.power],
@@ -535,6 +539,7 @@ function renderRoomProps() {
     const el = document.getElementById(id);
     if (el) el.textContent = String(val);
   });
+  flashValue(document.getElementById("shop-wallet-money"), "shop_money", `$${p.money}`);
 
   // 3. 左上壁掛新聞電視小螢幕（純精簡訊號字，無 Emoji）與直播介面文字
   const tvLive = document.getElementById("tv-mini-live");
