@@ -80,6 +80,7 @@ let activeCompTab = "shop"; // "shop" | "tech" | "finance" | "standings" | "logs
 let handDrawerOpen = false;
 let lastTurnKey = null;
 let isEndingTurn = false;
+let hasFlippedCalendar = false;
 let actionInFlight = false;
 let lastActionFeedback = null;
 let gameoverSfxPlayed = false;
@@ -532,6 +533,19 @@ function resourceSpritePath(kind, amount) {
   return `/assets/room/res_power_${lv}.png`;
 }
 
+function syncCalendarBeacon() {
+  const beacon = document.getElementById("cal-first-beacon");
+  if (!beacon) return;
+  const shouldShow = Boolean(
+    currentState &&
+      currentState.phase === "action" &&
+      currentState.round === 1 &&
+      !hasFlippedCalendar &&
+      !tutorialActive
+  );
+  beacon.classList.toggle("hidden", !shouldShow);
+}
+
 function renderRoomProps() {
   const s = currentState;
   const p = s?.active_player;
@@ -685,11 +699,20 @@ function renderRoomProps() {
   const calDay = document.getElementById("cal-day-num");
   const calMax = document.getElementById("cal-day-max");
   const calHint = document.getElementById("cal-hint-text");
+  const calHoverTag = document.getElementById("cal-hover-tag");
   if (calDay) calDay.textContent = `D${String(s.round).padStart(2, "0")}`;
   if (calMax) calMax.textContent = String(s.max_rounds);
   if (calHint) {
     calHint.classList.toggle("hidden", !pv?.will_eliminate);
   }
+  if (calHoverTag) {
+    calHoverTag.textContent = pv?.will_eliminate
+      ? "⚠ 糧食歸零！下一天"
+      : s.round >= s.max_rounds
+        ? "最終結算 ➔"
+        : "下一天 ➔";
+  }
+  syncCalendarBeacon();
   if (propCalendar) {
     propCalendar.classList.toggle("is-danger", Boolean(pv?.will_eliminate));
     propCalendar.classList.toggle(
@@ -781,6 +804,7 @@ function renderAll() {
 
   if (currentState.phase === "idle") {
     lastTurnKey = null;
+    hasFlippedCalendar = false;
     gameoverSfxPlayed = false;
     activeDevice = "room";
     applyDeviceState();
@@ -797,6 +821,7 @@ function renderAll() {
     if (turnKey !== lastTurnKey) {
       const wasPlaying = lastTurnKey !== null;
       lastTurnKey = turnKey;
+      if (currentState.round === 1) hasFlippedCalendar = false;
       activeDevice = "room";
       closeHandDrawer();
       if (wasPlaying && currentState.mode === "hotseat" && currentState.active_player) {
@@ -2250,6 +2275,8 @@ async function triggerEndTurnWithFlip() {
     return;
   }
   isEndingTurn = true;
+  hasFlippedCalendar = true;
+  syncCalendarBeacon();
   playSfx("calendar_flip");
   closeHandDrawer();
 
@@ -3130,6 +3157,7 @@ function closeTutorial(markDone = false) {
   if (wasOnDrawer) closeHandDrawer();
   if (markDone) markTutorialCompleted();
   hideTutorialOverlay();
+  syncCalendarBeacon();
 }
 
 function positionTutorialCard(targetRect) {
@@ -3235,6 +3263,7 @@ function goToTutorialStep(idx) {
   const clamped = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, idx));
   tutorialStepIdx = clamped;
   tutorialActive = true;
+  syncCalendarBeacon();
   hideJitHint();
   const step = TUTORIAL_STEPS[clamped];
 

@@ -3366,6 +3366,102 @@ body.bg-mood-gold .room-window-mood {
   color: #9cb0cc;
 }
 
+.prop-calendar:hover .cal-flap,
+.prop-calendar:focus-visible .cal-flap {
+  color: #c8fbff;
+  text-shadow: 0 0 8px rgba(0, 229, 255, 0.72);
+}
+
+.cal-plate-label {
+  position: absolute;
+  left: 13%;
+  top: 74.5%;
+  width: 50%;
+  text-align: center;
+  transform: skewY(5.5deg) rotate(3deg);
+  font-size: clamp(0.42rem, 0.56vw, 0.56rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(185, 214, 240, 0.52);
+  pointer-events: none;
+  z-index: 2;
+  transition: color 0.14s ease, text-shadow 0.14s ease;
+}
+
+.prop-calendar:hover .cal-plate-label,
+.prop-calendar:focus-visible .cal-plate-label {
+  color: #9af9ff;
+  text-shadow: 0 0 6px rgba(0, 229, 255, 0.65);
+}
+
+.prop-calendar.is-danger .cal-plate-label {
+  color: #ff8fa3;
+  text-shadow: 0 0 6px rgba(255, 77, 109, 0.55);
+}
+
+.cal-hover-tag {
+  position: absolute;
+  left: 42%;
+  bottom: 96%;
+  transform: translate(-50%, 6px);
+  padding: 3px 9px;
+  font-family: var(--font-tech);
+  font-size: clamp(0.66rem, 0.82vw, 0.78rem);
+  font-weight: 800;
+  white-space: nowrap;
+  color: #e8fcff;
+  background: rgba(7, 10, 22, 0.94);
+  border: 1.5px solid rgba(0, 229, 255, 0.72);
+  border-radius: 2px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 12;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.prop-calendar:hover .cal-hover-tag,
+.prop-calendar:focus-visible .cal-hover-tag {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.prop-calendar.is-danger .cal-hover-tag {
+  color: #ffd4dc;
+  border-color: rgba(255, 77, 109, 0.86);
+  box-shadow: 0 4px 14px rgba(255, 77, 109, 0.25);
+}
+
+.cal-first-beacon {
+  position: absolute;
+  left: 42%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  padding: 3px 9px;
+  font-family: var(--font-tech);
+  font-size: clamp(0.64rem, 0.8vw, 0.76rem);
+  font-weight: 800;
+  white-space: nowrap;
+  color: #05161c;
+  background: linear-gradient(180deg, #5ff3ff, #14c6e0);
+  border: 1.5px solid #070512;
+  border-radius: 2px;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.45), 2px 2px 0 rgba(4, 3, 10, 0.85);
+  pointer-events: none;
+  z-index: 11;
+  animation: calBeaconFloat 1.5s ease-in-out infinite;
+}
+
+.prop-calendar:hover .cal-first-beacon,
+.prop-calendar:focus-visible .cal-first-beacon {
+  opacity: 0;
+}
+
+@keyframes calBeaconFloat {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-5px); }
+}
+
 .cal-warn-pip {
   position: absolute;
   right: 22%;
