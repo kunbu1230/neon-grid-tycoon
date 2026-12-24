@@ -1905,7 +1905,7 @@ function playSettlementShowcase(settle, nextState) {
       if (BLDG_CARD_ART.has(artKey)) {
         const img = document.createElement("img");
         img.className = "pixel-art settle-card-art";
-        img.src = `/assets/buildings/${artKey}.jpg`;
+        img.src = `/assets/buildings/bldg_${artKey}.jpg`;
         img.alt = b.name || b.type;
         card.appendChild(img);
       }
@@ -1960,10 +1960,10 @@ function playSettlementShowcase(settle, nextState) {
 
     (async () => {
       let stepIdx = 0;
-      let delayMs = 230;
+      let delayMs = 440;
       const nextDelay = () => {
         const d = delayMs;
-        delayMs = Math.max(105, delayMs - 14);
+        delayMs = Math.max(190, delayMs - 22);
         return d;
       };
 
@@ -1974,7 +1974,7 @@ function playSettlementShowcase(settle, nextState) {
         { type: "factory", label: "合成工廠營收", res: "money", badgeCls: "badge-money", popCls: "is-gold", unit: "$" },
       ];
 
-      await waitStep(120);
+      await waitStep(300);
       if (skipped) return;
 
       for (const grp of groups) {
@@ -1993,14 +1993,14 @@ function playSettlementShowcase(settle, nextState) {
           if (!isMult && oc.flat_out > 0) {
             applyDelta(oc.res || grp.res, oc.flat_out, grp.popCls);
           }
-          await waitStep(nextDelay() + 50);
+          await waitStep(nextDelay() + 180);
           if (skipped) return;
         }
 
         if (grp.type === "factory" && settle.monopoly && !settle.blackout) {
           appendChip({ cls: "chip-bonus", text: "🏆 金融豁免（工廠 +25%）" });
           playComboPop(stepIdx++, "bonus");
-          await waitStep(nextDelay());
+          await waitStep(nextDelay() + 120);
           if (skipped) return;
         }
 
@@ -2042,7 +2042,7 @@ function playSettlementShowcase(settle, nextState) {
         applyDelta("money", arbM, "is-gold");
         setStatus(`專精變現：餘電換得 +$${arbM}`, "is-gold");
         playComboPop(stepIdx++, "bonus");
-        await waitStep(nextDelay());
+        await waitStep(nextDelay() + 120);
         if (skipped) return;
       }
 
@@ -2052,7 +2052,7 @@ function playSettlementShowcase(settle, nextState) {
         applyDelta("money", fArbM, "is-gold");
         setStatus(`專精變現：餘糧換得 +$${fArbM}`, "is-gold");
         playComboPop(stepIdx++, "bonus");
-        await waitStep(nextDelay());
+        await waitStep(nextDelay() + 120);
         if (skipped) return;
       }
 
@@ -2075,7 +2075,7 @@ function playSettlementShowcase(settle, nextState) {
         if (upP > 0) applyDelta("power", -upP, "is-neg");
         setStatus("扣除建築維持費與市民生活耗糧");
         playComboPop(stepIdx++, "upkeep");
-        await waitStep(nextDelay() + 30);
+        await waitStep(nextDelay() + 180);
         if (skipped) return;
       }
 
@@ -2120,7 +2120,7 @@ function playSettlementShowcase(settle, nextState) {
           setStatus(`事件結算：${ev.name}`);
           playComboPop(stepIdx++, "bonus");
         }
-        await waitStep(nextDelay() + 60);
+        await waitStep(nextDelay() + 260);
         if (skipped) return;
       }
 
@@ -2144,7 +2144,7 @@ function playSettlementShowcase(settle, nextState) {
         playComboPop(stepIdx++, "settle_done");
       }
 
-      await waitStep(380);
+      await waitStep(settle.will_eliminate ? 1400 : 1100);
       finish();
     })();
   });

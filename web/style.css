@@ -4407,8 +4407,8 @@ body.bg-mood-gold .room-window-mood {
 
 .settle-cnt-pop {
   position: absolute;
-  top: -10px;
-  right: 10px;
+  top: 6px;
+  right: 12px;
   font-size: 0.96rem;
   font-weight: 900;
   opacity: 0;
@@ -4422,7 +4422,7 @@ body.bg-mood-gold .room-window-mood {
 .settle-cnt-pop.is-cyan { color: #7bf4ff; }
 
 .settle-cnt-pop.is-show {
-  animation: settleFloatUp 0.56s ease-out forwards;
+  animation: settleFloatUp 0.78s ease-out forwards;
 }
 
 .settle-bldg-row {
@@ -4465,7 +4465,7 @@ body.bg-mood-gold .room-window-mood {
 }
 
 .settle-bldg-card.settle-card-pop {
-  animation: balatroPop 0.32s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
+  animation: balatroPop 0.36s cubic-bezier(0.22, 1.45, 0.36, 1) forwards;
 }
 
 .settle-bldg-card.settle-card-shake {
