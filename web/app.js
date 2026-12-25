@@ -474,6 +474,11 @@ function closeHandDrawer() {
 }
 
 function openSettingsModal() {
+  const hasActiveGame = Boolean(currentState && currentState.phase !== "idle");
+  const btnReplay = document.getElementById("btn-replay-tutorial");
+  const btnBackCover = document.getElementById("btn-open-new");
+  if (btnReplay) btnReplay.classList.toggle("hidden", !hasActiveGame);
+  if (btnBackCover) btnBackCover.classList.toggle("hidden", !hasActiveGame);
   if (settingsModal) settingsModal.classList.remove("hidden");
 }
 
@@ -2528,6 +2533,19 @@ document.getElementById("btn-start-rules").addEventListener("click", () => {
   rulesModal.classList.remove("hidden");
 });
 
+const btnStartSettings = document.getElementById("btn-start-settings");
+if (btnStartSettings) {
+  btnStartSettings.addEventListener("click", () => {
+    playSfx("ui_click");
+    openSettingsModal();
+  });
+}
+
+document.querySelectorAll(".title-menu-item").forEach((el) => {
+  el.addEventListener("mouseenter", () => playSfx("hover_subtle"));
+  el.addEventListener("focus", () => playSfx("hover_subtle"));
+});
+
 document.getElementById("btn-close-rules").addEventListener("click", () => {
   playSfx("ui_click");
   rulesModal.classList.add("hidden");
@@ -3552,5 +3570,169 @@ function initPixelRain() {
   }
 }
 
+function initTitleAtmosphere() {
+  const layer = document.getElementById("title-scene-layer");
+  const canvas = document.getElementById("title-fx-canvas");
+  if (!canvas || !startModal) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const W = 480;
+  const H = 270;
+  canvas.width = W;
+  canvas.height = H;
+  ctx.imageSmoothingEnabled = false;
+
+  const reduceMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // 雙層斜落像素雨絲（左傾斜率對齊封面雨勢）
+  const drops = Array.from({ length: 56 }, (_, i) => {
+    const near = i % 3 === 0;
+    return {
+      x: Math.random() * (W + 60),
+      y: Math.random() * H,
+      len: near ? 8 + Math.random() * 5 : 4 + Math.random() * 4,
+      speed: near ? 2.5 + Math.random() * 1.1 : 1.3 + Math.random() * 0.7,
+      near,
+    };
+  });
+
+  // 露台欄杆與地面積水處偶發像素水花
+  const splashes = Array.from({ length: 12 }, () => ({
+    x: 40 + Math.floor(Math.random() * 235),
+    y: 162 + Math.floor(Math.random() * 94),
+    life: Math.random() * 1.2,
+    rate: 0.025 + Math.random() * 0.02,
+  }));
+
+  // 遠景天際線穿梭微光飛車點
+  const cars = [
+    { x: 210, y: 112, speed: 0.24, dir: 1, color: "rgba(110, 240, 255, 0.85)", trail: "rgba(0, 200, 235, 0.32)" },
+    { x: 350, y: 126, speed: 0.18, dir: -1, color: "rgba(255, 118, 186, 0.82)", trail: "rgba(255, 70, 155, 0.28)" },
+    { x: 265, y: 140, speed: 0.3, dir: 1, color: "rgba(140, 248, 255, 0.78)", trail: "rgba(0, 190, 225, 0.28)" },
+    { x: 430, y: 102, speed: 0.15, dir: -1, color: "rgba(255, 198, 110, 0.78)", trail: "rgba(255, 150, 70, 0.25)" },
+  ];
+
+  // 遠景建築頂端與霓虹招牌微弱呼吸閃點
+  const beacons = [
+    { x: 325, y: 69, phase: 0.2, color: "255, 92, 132" },
+    { x: 369, y: 58, phase: 1.9, color: "255, 92, 132" },
+    { x: 437, y: 74, phase: 3.4, color: "255, 92, 132" },
+    { x: 256, y: 112, phase: 2.3, color: "92, 242, 255" },
+    { x: 298, y: 103, phase: 4.1, color: "255, 110, 205" },
+  ];
+
+  // 滑鼠平滑微視差
+  let targetPx = 0;
+  let targetPy = 0;
+  let curPx = 0;
+  let curPy = 0;
+
+  if (layer && !reduceMotion) {
+    startModal.addEventListener("pointermove", (e) => {
+      const w = window.innerWidth || 1;
+      const h = window.innerHeight || 1;
+      const nx = e.clientX / w - 0.5;
+      const ny = e.clientY / h - 0.5;
+      targetPx = -nx * 18;
+      targetPy = -ny * 10;
+    });
+    startModal.addEventListener("pointerleave", () => {
+      targetPx = 0;
+      targetPy = 0;
+    });
+  }
+
+  let lastTick = 0;
+
+  function drawFrame(ts) {
+    if (!reduceMotion) {
+      requestAnimationFrame(drawFrame);
+    }
+    if (document.hidden || startModal.classList.contains("hidden")) return;
+    if (ts - lastTick < 32) return;
+    lastTick = ts;
+
+    if (layer && !reduceMotion) {
+      curPx += (targetPx - curPx) * 0.08;
+      curPy += (targetPy - curPy) * 0.08;
+      layer.style.transform = `translate3d(${curPx.toFixed(2)}px, ${curPy.toFixed(2)}px, 0) scale(1.035)`;
+    }
+
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. 遠景建築警示燈與霓虹呼吸點
+    for (let i = 0; i < beacons.length; i++) {
+      const b = beacons[i];
+      const pulse = 0.2 + 0.55 * (0.5 + 0.5 * Math.sin(ts * 0.0022 + b.phase));
+      ctx.fillStyle = `rgba(${b.color}, ${pulse.toFixed(2)})`;
+      ctx.fillRect(b.x, b.y, 2, 2);
+    }
+
+    // 2. 遠景天際線飛車尾燈
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i];
+      if (!reduceMotion) {
+        c.x += c.speed * c.dir;
+        if (c.dir > 0 && c.x > W + 8) c.x = 175;
+        if (c.dir < 0 && c.x < 175) c.x = W + 8;
+      }
+      const x = Math.round(c.x);
+      ctx.fillStyle = c.trail;
+      ctx.fillRect(c.dir > 0 ? x - 5 : x + 2, c.y, 4, 1);
+      ctx.fillStyle = c.color;
+      ctx.fillRect(x, c.y, 2, 1);
+    }
+
+    // 3. 雙層斜落像素雨絲
+    for (let i = 0; i < drops.length; i++) {
+      const d = drops[i];
+      if (!reduceMotion) {
+        d.y += d.speed;
+        d.x -= d.speed * 0.26;
+        if (d.y > H + 10) {
+          d.y = -d.len;
+          d.x = Math.random() * (W + 50);
+        }
+        if (d.x < -12) d.x += W + 62;
+      }
+      const x0 = Math.round(d.x);
+      const y0 = Math.round(d.y);
+      const steps = Math.max(2, Math.round(d.len));
+      ctx.fillStyle = d.near ? "rgba(145, 228, 255, 0.28)" : "rgba(130, 158, 220, 0.16)";
+      for (let s = 0; s < steps; s += 2) {
+        ctx.fillRect(x0 - Math.round(s * 0.26), y0 + s, 1, 2);
+      }
+    }
+
+    // 4. 露台積水與欄杆微細水花
+    for (let i = 0; i < splashes.length; i++) {
+      const sp = splashes[i];
+      if (!reduceMotion) {
+        sp.life -= sp.rate;
+        if (sp.life <= 0) {
+          sp.x = 40 + Math.floor(Math.random() * 235);
+          sp.y = 162 + Math.floor(Math.random() * 94);
+          sp.life = 0.7 + Math.random() * 1.1;
+        }
+      }
+      if (sp.life > 0.65 && sp.life < 0.92) {
+        const a = ((sp.life - 0.65) / 0.27) * 0.42;
+        ctx.fillStyle = `rgba(145, 240, 255, ${a.toFixed(2)})`;
+        ctx.fillRect(sp.x, sp.y, 1, 1);
+        ctx.fillRect(sp.x + 2, sp.y, 1, 1);
+      }
+    }
+  }
+
+  if (reduceMotion) {
+    drawFrame(0);
+  } else {
+    requestAnimationFrame(drawFrame);
+  }
+}
+
+initTitleAtmosphere();
 initPixelRain();
 fetchState();
