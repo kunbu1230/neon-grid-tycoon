@@ -85,6 +85,8 @@ let hasFlippedCalendar = false;
 let actionInFlight = false;
 let lastActionFeedback = null;
 let gameoverSfxPlayed = false;
+let endingShownForMatch = false;
+let endingRevealTimer = null;
 let bgMood = "ops"; // "ops" | "event" | "gold"
 const lastHudVals = { money: null, food: null, power: null, shop_money: null };
 
@@ -156,6 +158,7 @@ const setupModal = document.getElementById("setup-modal");
 const difficultyModal = document.getElementById("difficulty-modal");
 const btnResumeGame = document.getElementById("btn-resume-game");
 const rulesModal = document.getElementById("rules-modal");
+const endingModal = document.getElementById("ending-modal");
 const gameoverModal = document.getElementById("gameover-modal");
 const settingsModal = document.getElementById("settings-modal");
 const btnCompEndTurn = document.getElementById("btn-comp-end-turn");
@@ -505,6 +508,7 @@ function openTitleScreen() {
   }
   closeHandDrawer();
   closeSettingsModal();
+  if (typeof closeEndingScreen === "function") closeEndingScreen();
   if (gameoverModal) gameoverModal.classList.add("hidden");
   if (rulesModal) rulesModal.classList.add("hidden");
   if (difficultyModal) difficultyModal.classList.add("hidden");
@@ -831,6 +835,7 @@ function renderAll() {
     lastTurnKey = null;
     hasFlippedCalendar = false;
     gameoverSfxPlayed = false;
+    endingShownForMatch = false;
     activeDevice = "room";
     applyDeviceState();
     closeSettingsModal();
@@ -842,6 +847,7 @@ function renderAll() {
 
   if (currentState.phase === "action") {
     gameoverSfxPlayed = false;
+    endingShownForMatch = false;
     const turnKey = `${currentState.round}:${currentState.active_player_id}`;
     if (turnKey !== lastTurnKey) {
       const wasPlaying = lastTurnKey !== null;
@@ -876,7 +882,10 @@ function renderAll() {
 
   if (currentState.phase === "game_over") {
     if (typeof closeTutorial === "function") closeTutorial(false);
-    renderGameOver();
+    if (!endingShownForMatch) {
+      endingShownForMatch = true;
+      showEndingScreen();
+    }
   } else {
     if (typeof checkTutorialRound2 === "function") checkTutorialRound2();
   }
@@ -1951,6 +1960,163 @@ function computeCommanderGrade(target, won, mode, maxRounds) {
   return target.eliminated_round && target.eliminated_round < maxRounds ? "F" : "C";
 }
 
+function resolveEndingSpec(state) {
+  const st = state?.standings || [];
+  const winner = st[0];
+  const mode = state?.mode || "vs_ai";
+  const maxRounds = state?.config?.max_rounds || 15;
+  const focusPlayer =
+    mode === "hotseat"
+      ? winner
+      : st.find((item) => item.id === 0) || winner;
+
+  let tier = "rank4";
+  if (!focusPlayer || focusPlayer.eliminated) {
+    tier = "bankrupt";
+  } else if (mode === "solo") {
+    const grade = computeCommanderGrade(focusPlayer, true, "solo", maxRounds);
+    tier = grade === "S" ? "rank1" : grade === "A" ? "rank2" : grade === "B" ? "rank3" : "rank4";
+  } else if (mode === "hotseat") {
+    tier = "rank1";
+  } else {
+    const total = st.length;
+    const rank = Number(focusPlayer.rank) || total;
+    if (rank === 1) {
+      tier = "rank1";
+    } else if (total <= 2) {
+      tier = "rank4";
+    } else if (total === 3) {
+      tier = rank === 2 ? "rank2" : "rank4";
+    } else {
+      tier = rank === 2 ? "rank2" : rank === 3 ? "rank3" : "rank4";
+    }
+  }
+
+  const corpName = escapeHtmlText(focusPlayer?.name || "霓虹財團");
+  const corp = `<span class="ending-hl">${corpName}</span>`;
+  const money = `<span class="ending-hl">$${Number(focusPlayer?.money || 0)}</span>`;
+  const elimRound = escapeHtmlText(String(focusPlayer?.eliminated_round || state?.round || 1));
+
+  const specs = {
+    rank1: {
+      code: "ENDING 01 // 雲端之上",
+      badge: mode === "solo" ? "S 級通關" : `第 1 名 · ${focusPlayer?.name || "霓虹財團"}`,
+      htmlText: `你成功登上了頂點，${corp} 的名字成了傳奇，陰影籠罩整座城市，所有霓虹都隨著你的一舉一動運轉。這裡隔絕了底層的雨聲與喧囂，你舉起酒杯，俯瞰腳下的世界。只是這片雲端從來不屬於任何人，眾人仰望著你，直到你失足跌落。`,
+    },
+    rank2: {
+      code: "ENDING 02 // 巨塔之影",
+      badge: mode === "solo" ? "A 級通關" : `第 ${focusPlayer?.rank || 2} 名 · ${focusPlayer?.name || "霓虹財團"}`,
+      htmlText: `${corp} 以 ${money} 的身家站上了金融核心的高層，版圖一路擴張。往下看去，你享受著令眾人垂涎的生活。可每當你抬起視線，遠處那座刺入雲層的巨塔依然靜靜矗立在前方。你贏過了幾乎所有人，卻始終活在最大那道陰影底下。`,
+    },
+    rank3: {
+      code: "ENDING 03 // 立足之地",
+      badge: mode === "solo" ? "B 級通關" : `第 ${focusPlayer?.rank || 3} 名 · ${focusPlayer?.name || "霓虹財團"}`,
+      htmlText: `窗外的單軌列車按時經過，桌上的咖啡還留著餘溫。這十五天裡，${corp} 在奔波求生之餘，總算也留出了一點喘息的空間。但在這座無情的城市裡，這份得來不易的安穩能維持多久呢？`,
+    },
+    rank4: {
+      code: "ENDING 04 // 狹縫微光",
+      badge: mode === "solo" ? "C 級通關" : `第 ${focusPlayer?.rank || 4} 名 · ${focusPlayer?.name || "霓虹財團"}`,
+      htmlText: `狹小的老屋裡，${corp} 靠著最後的 ${money} 熬過了終局。窗外霓虹閃爍，雨滴滲進室內，破敗的牆壁散發著霉味。一張張帳單壓得你喘不過氣，光是維持桌上的燈光，就已經用盡了全部力氣。`,
+    },
+    bankrupt: {
+      code: "ENDING 05 // 燈火之外",
+      badge: `第 ${focusPlayer?.eliminated_round || state?.round || 1} 天破產`,
+      htmlText: `也許是第 ${elimRound} 天的一次決策失誤，又或許是哪裡的規劃出了差錯。無論原因為何，${corp} 已經徹底出局，辦公室被清空，舊終端也留在了高架橋底的積水邊。遠處那片高塔依舊燈火通明，只是這座繁華美麗的城市，終究與你再無關係。雨還在下，明天，還會到來嗎？`,
+    },
+  };
+
+  const chosen = specs[tier] || specs.rank4;
+  return {
+    tier,
+    imgUrl: `/assets/endings/ending_${tier}.jpg?v=1`,
+    code: chosen.code,
+    badge: chosen.badge,
+    htmlText: chosen.htmlText,
+  };
+}
+
+function revealEndingTextNow() {
+  if (endingRevealTimer) {
+    clearTimeout(endingRevealTimer);
+    endingRevealTimer = null;
+  }
+  const box = document.getElementById("ending-narrative-box");
+  if (box) box.classList.add("is-text-visible");
+}
+
+function closeEndingScreen() {
+  if (endingRevealTimer) {
+    clearTimeout(endingRevealTimer);
+    endingRevealTimer = null;
+  }
+  if (endingModal) endingModal.classList.add("hidden");
+  const frame = document.getElementById("ending-cg-frame");
+  const box = document.getElementById("ending-narrative-box");
+  if (frame) frame.classList.remove("is-cg-visible");
+  if (box) box.classList.remove("is-text-visible");
+}
+
+function showEndingScreen({ immediateText = false } = {}) {
+  if (!endingModal || !currentState) {
+    renderGameOver();
+    return;
+  }
+  if (endingRevealTimer) {
+    clearTimeout(endingRevealTimer);
+    endingRevealTimer = null;
+  }
+  const spec = resolveEndingSpec(currentState);
+  const stage = document.getElementById("ending-stage");
+  const frame = document.getElementById("ending-cg-frame");
+  const img = document.getElementById("ending-cg-img");
+  const code = document.getElementById("ending-code");
+  const badge = document.getElementById("ending-badge");
+  const text = document.getElementById("ending-text");
+  const box = document.getElementById("ending-narrative-box");
+
+  if (stage) {
+    stage.classList.remove("tier-rank1", "tier-rank2", "tier-rank3", "tier-rank4", "tier-bankrupt");
+    stage.classList.add(`tier-${spec.tier}`);
+  }
+  if (img) {
+    img.src = spec.imgUrl;
+    img.alt = spec.code;
+  }
+  if (code) code.textContent = spec.code;
+  if (badge) badge.textContent = spec.badge;
+  if (text) text.innerHTML = spec.htmlText;
+
+  if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
+    window.NeonAudio.setContext({
+      active: spec.tier !== "rank1",
+      device: "room",
+      mood: spec.tier === "bankrupt" ? "gold" : "ops",
+    });
+  }
+
+  if (gameoverModal) gameoverModal.classList.add("hidden");
+  if (frame) frame.classList.remove("is-cg-visible");
+  if (box) box.classList.remove("is-text-visible");
+  endingModal.classList.remove("hidden");
+
+  const reduceMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  requestAnimationFrame(() => {
+    if (frame) frame.classList.add("is-cg-visible");
+  });
+
+  if (immediateText || reduceMotion) {
+    requestAnimationFrame(() => {
+      revealEndingTextNow();
+    });
+  } else {
+    endingRevealTimer = setTimeout(() => {
+      revealEndingTextNow();
+    }, 700);
+  }
+}
+
 function renderGameOver() {
   const st = currentState.standings || [];
   const winner = st[0];
@@ -2800,8 +2966,10 @@ document.getElementById("btn-start-game").addEventListener("click", async () => 
   const diffTitle = diffTitleMap[selectedDifficulty] || "市場競爭";
 
   lastTurnKey = null;
+  endingShownForMatch = false;
   activeDevice = "room";
   closeHandDrawer();
+  closeEndingScreen();
   if (difficultyModal) difficultyModal.classList.add("hidden");
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
@@ -2962,6 +3130,34 @@ document.getElementById("btn-close-rules").addEventListener("click", () => {
   playSfx("ui_click");
   rulesModal.classList.add("hidden");
 });
+
+const btnEndingNext = document.getElementById("btn-ending-next");
+if (btnEndingNext) {
+  btnEndingNext.addEventListener("click", () => {
+    playSfx("ui_click");
+    closeEndingScreen();
+    renderGameOver();
+  });
+}
+
+if (endingModal) {
+  endingModal.addEventListener("click", (e) => {
+    if (e.target.closest("#btn-ending-next")) return;
+    const box = document.getElementById("ending-narrative-box");
+    if (box && !box.classList.contains("is-text-visible")) {
+      revealEndingTextNow();
+    }
+  });
+}
+
+const btnReplayEnding = document.getElementById("btn-gameover-replay-ending");
+if (btnReplayEnding) {
+  btnReplayEnding.addEventListener("click", () => {
+    playSfx("ui_click");
+    gameoverModal.classList.add("hidden");
+    showEndingScreen({ immediateText: true });
+  });
+}
 
 document.getElementById("btn-play-again").addEventListener("click", () => {
   playSfx("ui_click");
@@ -3789,6 +3985,8 @@ function initTutorialUi() {
     lastTurnKey = null;
     activeDevice = "room";
     closeHandDrawer();
+    endingShownForMatch = false;
+    closeEndingScreen();
     if (difficultyModal) difficultyModal.classList.add("hidden");
     setupModal.classList.add("hidden");
     startModal.classList.add("hidden");
@@ -3871,10 +4069,30 @@ document.addEventListener("keydown", (e) => {
   const blockingModalOpen =
     (settingsModal && !settingsModal.classList.contains("hidden")) ||
     !rulesModal.classList.contains("hidden") ||
+    (endingModal && !endingModal.classList.contains("hidden")) ||
     !gameoverModal.classList.contains("hidden") ||
     (difficultyModal && !difficultyModal.classList.contains("hidden")) ||
     !setupModal.classList.contains("hidden") ||
     !startModal.classList.contains("hidden");
+
+  if (endingModal && !endingModal.classList.contains("hidden")) {
+    if (e.key === "Escape") {
+      return;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const box = document.getElementById("ending-narrative-box");
+      if (box && !box.classList.contains("is-text-visible")) {
+        revealEndingTextNow();
+      } else {
+        playSfx("ui_click");
+        closeEndingScreen();
+        renderGameOver();
+      }
+      return;
+    }
+    return;
+  }
 
   if (e.key === "Tab") {
     if (currentState && currentState.phase === "action" && !blockingModalOpen && !isTyping) {
@@ -3901,7 +4119,7 @@ document.addEventListener("keydown", (e) => {
       backToSetupFromDifficulty();
     } else if (!setupModal.classList.contains("hidden")) {
       setupModal.classList.add("hidden");
-    } else if (!startModal.classList.contains("hidden") && currentState && currentState.phase !== "idle") {
+    } else if (!startModal.classList.contains("hidden") && currentState && currentState.phase === "action") {
       startModal.classList.add("hidden");
     } else if (handDrawerOpen) {
       closeHandDrawer();

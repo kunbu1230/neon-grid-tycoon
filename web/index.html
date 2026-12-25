@@ -939,6 +939,28 @@
     </div>
   </div>
 
+  <!-- 結局畫面（CG + 分支敘事文字） -->
+  <div class="modal-backdrop ending-backdrop hidden" id="ending-modal" role="dialog" aria-modal="true" aria-label="結局畫面">
+    <div class="ending-stage tier-rank1" id="ending-stage">
+      <div class="ending-cg-frame" id="ending-cg-frame">
+        <img id="ending-cg-img" class="pixel-art ending-cg-img" src="" alt="結局場景" />
+        <div class="ending-cg-vignette" aria-hidden="true"></div>
+        <div class="ending-cg-scanlines" aria-hidden="true"></div>
+      </div>
+      <div class="ending-narrative-box" id="ending-narrative-box">
+        <div class="ending-header-row">
+          <span class="ending-code mono-num" id="ending-code">ENDING 01 // 雲端之上</span>
+          <span class="ending-badge mono-num" id="ending-badge">第 1 名</span>
+        </div>
+        <p class="ending-text" id="ending-text"></p>
+        <div class="ending-footer-row">
+          <span class="ending-hint mono-num">按 Space / Enter 繼續</span>
+          <button type="button" class="btn btn-cyan" id="btn-ending-next">查看結算報告 →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 遊戲結束結算彈窗 -->
   <div class="modal-backdrop hidden" id="gameover-modal">
     <div class="modal-card modal-wide gameover-card" role="dialog" aria-modal="true" aria-label="最終財團結算">
@@ -978,6 +1000,7 @@
       </div>
 
       <div class="modal-footer gameover-footer">
+        <button type="button" class="btn btn-ghost" id="btn-gameover-replay-ending">← 重看結局</button>
         <button type="button" class="btn btn-cyan btn-lg" id="btn-play-again">返回主畫面</button>
       </div>
     </div>
