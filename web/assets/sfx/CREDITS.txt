@@ -10,8 +10,3 @@ Short UI, sci-fi, card/chip, and mechanical impact sound effects
 
 License: Creative Commons Zero (CC0 1.0 Universal) — Public Domain.
 Free for personal and commercial use with no attribution required.
-
-Cash Register Purchase Sound (sfx_buy_card.mp3)
-- Source: Wikimedia Commons — File:Cash register.ogg
-  (https://commons.wikimedia.org/wiki/File:Cash_register.ogg)
-- License: Public domain.
