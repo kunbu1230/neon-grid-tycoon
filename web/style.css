@@ -4457,6 +4457,272 @@ body.bg-mood-gold .room-window-mood {
   justify-content: center;
 }
 
+/* --------------------------------------------------------------------------
+   開場遊戲登入轉場層（指揮官生物辨識 ＋ 電網充能啟動 ＋ 辦公室通電喚醒）
+   -------------------------------------------------------------------------- */
+.boot-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 45%, #0c1228 0%, #05040d 78%);
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.boot-transition.is-revealing {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+
+.boot-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 229, 255, 0.045) 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+}
+
+.boot-hud-card {
+  position: relative;
+  z-index: 2;
+  width: min(640px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 22px 16px;
+  background: linear-gradient(180deg, rgba(11, 18, 34, 0.96), rgba(7, 10, 22, 0.98));
+  border: 2px solid var(--pixel-outline);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 229, 255, 0.48),
+    0 0 42px rgba(0, 229, 255, 0.2),
+    8px 8px 0 rgba(3, 2, 10, 0.92);
+}
+
+.boot-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 229, 255, 0.28);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cyan);
+}
+
+.boot-live-dot {
+  color: #7dffb6;
+  animation: bootBlink 0.9s steps(2, start) infinite;
+}
+
+@keyframes bootBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.32; }
+}
+
+.boot-body {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.boot-id-box {
+  position: relative;
+  flex: 0 0 auto;
+  width: 104px;
+  height: 104px;
+  overflow: hidden;
+  background: #061712;
+  border: 2px solid rgba(0, 229, 255, 0.78);
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.24);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.boot-id-box.is-verified {
+  border-color: #38ff9c;
+  box-shadow: 0 0 22px rgba(56, 255, 156, 0.45);
+}
+
+.boot-avatar {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 16%;
+  filter: grayscale(0.7) sepia(0.55) hue-rotate(115deg) saturate(1.45) brightness(1.02) contrast(1.08);
+  transition: filter 0.28s ease;
+}
+
+.boot-id-box.is-verified .boot-avatar {
+  filter: none;
+}
+
+.boot-scan-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  top: -4px;
+  background: linear-gradient(90deg, transparent, #6affff, transparent);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.9);
+  animation: bootScanMove 0.75s linear infinite;
+}
+
+.boot-id-box.is-verified .boot-scan-bar {
+  display: none;
+}
+
+@keyframes bootScanMove {
+  0% { top: -4px; }
+  100% { top: 104px; }
+}
+
+.boot-verified {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 4px;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #b8fbff;
+  background: rgba(5, 16, 24, 0.86);
+  border-top: 1px solid rgba(0, 229, 255, 0.45);
+}
+
+.boot-id-box.is-verified .boot-verified {
+  color: #052012;
+  background: rgba(56, 255, 156, 0.95);
+  border-top-color: #38ff9c;
+}
+
+.boot-log-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #cdeeff;
+}
+
+.boot-line {
+  opacity: 0;
+  transform: translateX(-8px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.boot-line.is-show {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+#boot-line-3.is-show {
+  color: #7dffb6;
+}
+
+.boot-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.boot-bar-track {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  background: rgba(5, 8, 18, 0.92);
+  border: 1px solid rgba(0, 229, 255, 0.42);
+}
+
+.boot-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #00c4d8, #35f2d0, #7dffb6);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.65);
+  transition: width 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.boot-online-stamp {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2.2vw, 1.32rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #7dffb6;
+  text-shadow: 0 0 14px rgba(56, 255, 156, 0.65);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+.boot-online-stamp.is-show {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.boot-skip-hint {
+  text-align: center;
+  font-size: 0.7rem;
+  color: rgba(168, 198, 230, 0.56);
+}
+
+/* 辦公室設備依序通電喚醒 */
+.office-canvas-16x9.is-waking .room-scene-img {
+  animation: officeRoomWake 0.5s ease-out forwards;
+}
+
+.office-canvas-16x9.is-waking #prop-tv {
+  animation: officeDeviceWake 0.26s ease-out 0.08s backwards;
+}
+
+.office-canvas-16x9.is-waking .desk-resources-rack {
+  animation: officeDeviceWake 0.26s ease-out 0.2s backwards;
+}
+
+.office-canvas-16x9.is-waking #prop-diorama {
+  animation: officeDeviceWake 0.28s ease-out 0.32s backwards;
+}
+
+@keyframes officeRoomWake {
+  0% { filter: brightness(0.58) contrast(1.06); }
+  100% { filter: brightness(1) contrast(1); }
+}
+
+@keyframes officeDeviceWake {
+  0% { opacity: 0.15; filter: brightness(1.8); }
+  55% { opacity: 1; filter: brightness(1.25); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+@media (max-width: 560px) {
+  .boot-body {
+    flex-direction: column;
+    text-align: center;
+  }
+  .boot-log-col {
+    width: 100%;
+    font-size: 0.78rem;
+  }
+}
+
 .day-trans-card {
   padding: 20px 34px;
   text-align: center;

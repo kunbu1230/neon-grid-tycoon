@@ -810,6 +810,53 @@
         });
       });
     },
+    boot_init() {
+      // Power relay click + rising low boot hum + subtle laser scan chirp
+      noiseBurst({
+        color: "white",
+        dur: 0.022,
+        attack: 0.001,
+        filterType: "bandpass",
+        filterFreq: 3100,
+        q: 1.8,
+        gain: 0.2,
+      });
+      tone({
+        type: "triangle",
+        freq: 65,
+        freqEnd: 130,
+        dur: 0.55,
+        attack: 0.04,
+        gain: 0.14,
+        filterType: "lowpass",
+        filterFreq: 320,
+      });
+      tone({
+        type: "sine",
+        freq: 1400,
+        freqEnd: 2600,
+        delay: 0.12,
+        dur: 0.16,
+        attack: 0.01,
+        gain: 0.045,
+      });
+    },
+    boot_online() {
+      // Rising grid charge sweep + crisp dual metallic confirmation chimes
+      tone({
+        type: "sawtooth",
+        freq: 280,
+        freqEnd: 720,
+        dur: 0.22,
+        attack: 0.01,
+        filterType: "lowpass",
+        filterFreq: 950,
+        filterEnd: 3200,
+        gain: 0.11,
+      });
+      bellStrike(523, { delay: 0.06, dur: 0.44, gain: 0.18 });
+      bellStrike(784, { delay: 0.13, dur: 0.52, gain: 0.2 });
+    },
   };
 
   function play(name) {
@@ -1393,10 +1440,78 @@
     }
   }
 
+  let bootVoiceBuffer = null;
+  let bootVoicePromise = null;
+  let activeBootVoice = null;
+
+  function loadBootVoiceBuffer() {
+    if (bootVoiceBuffer) return Promise.resolve(bootVoiceBuffer);
+    if (bootVoicePromise) return bootVoicePromise;
+    if (!ensureContext()) return Promise.resolve(null);
+    bootVoicePromise = fetch("/assets/sfx/boot_welcome.wav?v=1", { cache: "force-cache" })
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf && ctx ? ctx.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        bootVoiceBuffer = decoded || null;
+        return bootVoiceBuffer;
+      })
+      .catch(() => {
+        bootVoicePromise = null;
+        return null;
+      });
+    return bootVoicePromise;
+  }
+
+  function stopBootVoice() {
+    if (!activeBootVoice) return;
+    const { source, gain } = activeBootVoice;
+    activeBootVoice = null;
+    try {
+      if (ctx) {
+        const t = ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+        source.stop(t + 0.09);
+      } else {
+        source.stop();
+      }
+    } catch {}
+  }
+
+  async function playBootVoice() {
+    if (settings.sfxMuted) return;
+    if (!ensureContext()) return;
+    const buffer = await loadBootVoiceBuffer();
+    if (!buffer || settings.sfxMuted || !ctx) return;
+    stopBootVoice();
+    try {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 300;
+      const g = ctx.createGain();
+      g.gain.value = 0.86;
+      source.connect(hp);
+      hp.connect(g);
+      g.connect(sfxGain);
+      activeBootVoice = { source, gain: g };
+      source.onended = () => {
+        if (activeBootVoice && activeBootVoice.source === source) {
+          activeBootVoice = null;
+        }
+      };
+      source.start();
+    } catch {}
+  }
+
   window.NeonAudio = {
     unlock,
     play,
     playComboPop,
+    playBootVoice,
+    stopBootVoice,
     setContext,
     getSettings,
     setSfxVolume,

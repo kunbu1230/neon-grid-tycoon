@@ -2407,11 +2407,151 @@ function backToSetupFromDifficulty() {
 document.getElementById("btn-diff-back").addEventListener("click", backToSetupFromDifficulty);
 document.getElementById("btn-diff-back-top").addEventListener("click", backToSetupFromDifficulty);
 
+function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onReveal }) {
+  return new Promise((resolve) => {
+    const overlay = document.getElementById("boot-transition");
+    const idBox = document.getElementById("boot-id-box");
+    const avatarImg = document.getElementById("boot-avatar");
+    const verifiedEl = document.getElementById("boot-verified");
+    const line1 = document.getElementById("boot-line-1");
+    const line2 = document.getElementById("boot-line-2");
+    const line3 = document.getElementById("boot-line-3");
+    const barFill = document.getElementById("boot-bar-fill");
+    const stamp = document.getElementById("boot-online-stamp");
+    const officeCanvas = document.getElementById("office-canvas");
+
+    const reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!overlay || reduceMotion) {
+      Promise.resolve(apiPromise).then((data) => {
+        if (onReveal) onReveal(data);
+        resolve(data);
+      });
+      return;
+    }
+
+    let settled = false;
+    let skipped = false;
+    const timers = [];
+    const schedule = (fn, ms) => {
+      const id = setTimeout(() => {
+        if (!skipped && !settled) fn();
+      }, ms);
+      timers.push(id);
+    };
+
+    const clearAllTimers = () => {
+      while (timers.length) clearTimeout(timers.pop());
+    };
+
+    async function revealAndFinish(immediate) {
+      if (settled) return;
+      settled = true;
+      clearAllTimers();
+      window.removeEventListener("keydown", onKeySkip, true);
+
+      const data = await Promise.resolve(apiPromise);
+      if (onReveal) onReveal(data);
+
+      if (officeCanvas) {
+        officeCanvas.classList.remove("is-waking");
+        void officeCanvas.offsetWidth;
+        officeCanvas.classList.add("is-waking");
+        setTimeout(() => officeCanvas.classList.remove("is-waking"), 680);
+      }
+
+      if (immediate) {
+        overlay.classList.add("hidden");
+        overlay.classList.remove("is-revealing");
+        resolve(data);
+        return;
+      }
+
+      overlay.classList.add("is-revealing");
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+        overlay.classList.remove("is-revealing");
+        resolve(data);
+      }, 320);
+    }
+
+    function onKeySkip(e) {
+      if (e.code === "Space" || e.code === "Enter" || e.code === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        if (skipped || settled) return;
+        skipped = true;
+        if (window.NeonAudio && typeof window.NeonAudio.stopBootVoice === "function") {
+          window.NeonAudio.stopBootVoice();
+        }
+        revealAndFinish(true);
+      }
+    }
+
+    // 重置登入面板狀態
+    overlay.classList.remove("hidden", "is-revealing");
+    if (idBox) idBox.classList.remove("is-verified");
+    if (avatarImg) avatarImg.src = personaAvatarUrl(avatar);
+    if (verifiedEl) verifiedEl.textContent = "SCANNING";
+    if (line1) line1.classList.remove("is-show");
+    if (line2) {
+      line2.textContent = `> CORP: ${corpName} // ${diffTitle}`;
+      line2.classList.remove("is-show");
+    }
+    if (line3) {
+      line3.textContent = "> POWER GRID: STANDBY";
+      line3.classList.remove("is-show");
+    }
+    if (barFill) barFill.style.width = "0%";
+    if (stamp) stamp.classList.remove("is-show");
+
+    window.addEventListener("keydown", onKeySkip, true);
+
+    // 0ms: 繼電器開機音效 + 第一行
+    playSfx("boot_init");
+    if (line1) line1.classList.add("is-show");
+
+    // 220ms: 第二行 + 充能條開始 + 機械副官語音
+    schedule(() => {
+      if (line2) line2.classList.add("is-show");
+      if (barFill) barFill.style.width = "100%";
+      if (window.NeonAudio && typeof window.NeonAudio.playBootVoice === "function") {
+        window.NeonAudio.playBootVoice();
+      }
+    }, 220);
+
+    // 740ms: 生物辨識通過 + 第三行
+    schedule(() => {
+      if (idBox) idBox.classList.add("is-verified");
+      if (verifiedEl) verifiedEl.textContent = "ID VERIFIED";
+      if (line3) {
+        line3.textContent = "> POWER GRID: ONLINE [OK]";
+        line3.classList.add("is-show");
+      }
+    }, 740);
+
+    // 1320ms: GRID ONLINE 印章 + 確認鐘鳴
+    schedule(() => {
+      if (stamp) stamp.classList.add("is-show");
+      playSfx("boot_online");
+    }, 1320);
+
+    // 2150ms: 揭曉辦公室並依序通電喚醒（至少等 /api/new 完成）
+    schedule(() => {
+      revealAndFinish(false);
+    }, 2150);
+  });
+}
+
 document.getElementById("btn-start-game").addEventListener("click", async () => {
   playSfx("ui_click");
   const count = Number(document.getElementById("input-player-count").value || 4);
   const name = document.getElementById("input-human-name").value.trim() || "霓虹財團";
   const skipTut = Boolean(document.getElementById("chk-skip-tutorial")?.checked);
+  const diffTitleMap = { easy: "政府補貼", normal: "市場競爭", hard: "資本寒冬" };
+  const diffTitle = diffTitleMap[selectedDifficulty] || "市場競爭";
+
   lastTurnKey = null;
   activeDevice = "room";
   closeHandDrawer();
@@ -2419,13 +2559,32 @@ document.getElementById("btn-start-game").addEventListener("click", async () => 
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
   gameoverModal.classList.add("hidden");
-  await apiPost("/api/new", {
-    mode: selectedMode,
-    player_count: selectedMode === "solo" ? 1 : count,
-    human_name: name,
-    human_avatar: selectedAvatar,
-    difficulty: selectedDifficulty,
+
+  const apiPromise = apiPost(
+    "/api/new",
+    {
+      mode: selectedMode,
+      player_count: selectedMode === "solo" ? 1 : count,
+      human_name: name,
+      human_avatar: selectedAvatar,
+      difficulty: selectedDifficulty,
+    },
+    { deferRender: true, silentSuccess: true }
+  );
+
+  await playGameStartTransition({
+    corpName: name,
+    avatar: selectedAvatar,
+    diffTitle,
+    apiPromise,
+    onReveal(data) {
+      if (data && data.state) {
+        currentState = data.state;
+        renderAll();
+      }
+    },
   });
+
   if (currentState && currentState.phase === "action") {
     if (skipTut) {
       closeTutorial(true);
