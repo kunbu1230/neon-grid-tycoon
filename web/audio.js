@@ -403,8 +403,7 @@
     if (!ctx || !rainGain) return;
     let target = 0;
     if (rainState.active && !settings.rainMuted && settings.rainVolume > 0) {
-      const deviceScale =
-        rainState.device === "room" ? 1.0 : rainState.device === "title" ? 0.85 : 0.55;
+      const deviceScale = rainState.device === "room" ? 1.0 : 0.55;
       const moodScale = rainState.mood === "gold" ? 1.12 : 1.0;
       const baseScale = realRainActive ? 0.18 : 0.22;
       target = settings.rainVolume * baseScale * deviceScale * moodScale;

@@ -340,9 +340,10 @@ function updateBgMood() {
   document.body.classList.toggle("bg-mood-event", bgMood === "event");
   document.body.classList.toggle("bg-mood-gold", bgMood === "gold");
   if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
+    const onTitleCover = Boolean(startModal && !startModal.classList.contains("hidden"));
     window.NeonAudio.setContext({
-      active: Boolean(currentState && currentState.phase === "action"),
-      device: activeDevice,
+      active: !onTitleCover && Boolean(currentState && currentState.phase === "action"),
+      device: onTitleCover ? "title" : activeDevice,
       mood: bgMood,
     });
   }
@@ -385,7 +386,7 @@ function applyDeviceState() {
     if (deskCorpBadge) deskCorpBadge.classList.add("hidden");
     closeHandDrawer();
     if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
-      window.NeonAudio.setContext({ active: true, device: "title", mood: "ops" });
+      window.NeonAudio.setContext({ active: false, device: "title", mood: "ops" });
     }
     return;
   }
@@ -495,6 +496,9 @@ function openTitleScreen() {
   }
   setupModal.classList.add("hidden");
   startModal.classList.remove("hidden");
+  if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
+    window.NeonAudio.setContext({ active: false, device: "title", mood: "ops" });
+  }
 }
 
 function hasAffordableTech(p) {
@@ -2369,7 +2373,9 @@ btnResumeGame.addEventListener("click", async () => {
     dayNum,
     isResume: true,
     apiPromise: Promise.resolve(null),
-    onReveal() {},
+    onReveal() {
+      updateBgMood();
+    },
   });
 });
 
