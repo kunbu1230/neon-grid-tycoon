@@ -95,7 +95,7 @@
     deck_open: { url: "/assets/sfx/sfx_deck_open.mp3?v=1", gain: 0.62, rateJitter: 0.035 },
     deck_close: { url: "/assets/sfx/sfx_deck_close.mp3?v=1", gain: 0.62, rateJitter: 0.035 },
     calendar_flip: { url: "/assets/sfx/sfx_calendar_flip.mp3?v=1", gain: 0.64, rateJitter: 0.03 },
-    buy_card: { url: "/assets/sfx/sfx_buy_card.mp3?v=1", gain: 0.68, rateJitter: 0.03 },
+    buy_card: { url: "/assets/sfx/sfx_buy_card.mp3?v=2", gain: 0.62, rateJitter: 0.02 },
     refresh_shop: { url: "/assets/sfx/sfx_refresh_shop.mp3?v=1", gain: 0.62, rateJitter: 0.02 },
     build: { url: "/assets/sfx/sfx_build.mp3?v=1", gain: 0.68, rateJitter: 0.03 },
     upgrade: { url: "/assets/sfx/sfx_upgrade.mp3?v=1", gain: 0.70, rateJitter: 0.025 },
