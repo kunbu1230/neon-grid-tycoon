@@ -16,7 +16,7 @@
     bgmMode: "order",
   };
 
-  // VA-11 Hall-A OST chapters mapped to YouTube 1XWI9VWhRZc (48 musical tracks)
+  // VA-11 Hall-A OST chapters mapped to YouTube 1XWI9VWhRZc (39 main OST tracks)
   const BGM_TRACKS = [
     { id: "hopes_and_dreams", title: "Hopes and Dreams", start: 0, end: 47, category: "main", featured: false },
     { id: "a_neon_glow", title: "A Neon Glow Lights the Way", start: 47, end: 200, category: "main", featured: true },
@@ -57,15 +57,6 @@
     { id: "final_result", title: "Final Result", start: 6322, end: 6392, category: "main", featured: false },
     { id: "until_we_meet_again", title: "Until We Meet Again", start: 6392, end: 6445, category: "main", featured: false },
     { id: "digital_drive", title: "Digital Drive", start: 6445, end: 6540, category: "main", featured: false },
-    { id: "glitch_city", title: "Glitch City", start: 6540, end: 6687, category: "bonus", featured: true },
-    { id: "shine_spark", title: "Shine Spark", start: 6687, end: 6988, category: "bonus", featured: false },
-    { id: "snowfall_remix", title: "Snowfall (SenzaFine Remix)", start: 6988, end: 7136, category: "bonus", featured: false },
-    { id: "base_of_titans", title: "Base of the Titans (Sage Remix)", start: 7136, end: 7233, category: "bonus", featured: false },
-    { id: "truth", title: "Truth", start: 7233, end: 7372, category: "bonus", featured: false },
-    { id: "lifebeat_of_lilim", title: "Lifebeat of Lilim", start: 7372, end: 7569, category: "bonus", featured: false },
-    { id: "every_day_is_night_arrange", title: "Every Day is Night (FamilyJules Arrange)", start: 7569, end: 7797, category: "bonus", featured: false },
-    { id: "your_love_is_a_drug_arrange", title: "Your Love is a Drug (insaneintherain Arrange)", start: 7797, end: 8087, category: "bonus", featured: false },
-    { id: "lifebeat_instrumental", title: "Lifebeat of Lilim (Instrumental)", start: 8087, end: null, category: "bonus", featured: false },
   ];
 
   const VALID_BGM_MODES = ["order", "loop_one", "shuffle"];

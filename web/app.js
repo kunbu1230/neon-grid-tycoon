@@ -3389,7 +3389,6 @@ function initJukeboxUi() {
     const indexed = (st.tracks || []).map((t, idx) => ({ track: t, idx }));
     const filtered = indexed.filter(({ track }) => {
       if (jbFilter === "featured") return track.featured;
-      if (jbFilter === "bonus") return track.category === "bonus";
       return true;
     });
 
@@ -3418,11 +3417,6 @@ function initJukeboxUi() {
         const tag = document.createElement("span");
         tag.className = "jb-row-tag";
         tag.textContent = "★ 精選";
-        left.appendChild(tag);
-      } else if (track.category === "bonus") {
-        const tag = document.createElement("span");
-        tag.className = "jb-row-tag is-bonus";
-        tag.textContent = "BONUS";
         left.appendChild(tag);
       }
 
@@ -3479,9 +3473,6 @@ function initJukeboxUi() {
     if (nowBadgeEl) {
       if (st.track?.featured) {
         nowBadgeEl.textContent = "★ 精選";
-        nowBadgeEl.classList.remove("hidden");
-      } else if (st.track?.category === "bonus") {
-        nowBadgeEl.textContent = "BONUS";
         nowBadgeEl.classList.remove("hidden");
       } else {
         nowBadgeEl.classList.add("hidden");
