@@ -2963,11 +2963,6 @@ document.getElementById("btn-close-rules").addEventListener("click", () => {
   rulesModal.classList.add("hidden");
 });
 
-document.getElementById("btn-gameover-review").addEventListener("click", () => {
-  playSfx("ui_click");
-  gameoverModal.classList.add("hidden");
-});
-
 document.getElementById("btn-play-again").addEventListener("click", () => {
   playSfx("ui_click");
   gameoverModal.classList.add("hidden");
@@ -2976,10 +2971,6 @@ document.getElementById("btn-play-again").addEventListener("click", () => {
 
 rulesModal.addEventListener("click", (e) => {
   if (e.target === rulesModal) rulesModal.classList.add("hidden");
-});
-
-gameoverModal.addEventListener("click", (e) => {
-  if (e.target === gameoverModal) gameoverModal.classList.add("hidden");
 });
 
 setupModal.addEventListener("click", (e) => {
@@ -3905,7 +3896,7 @@ document.addEventListener("keydown", (e) => {
     } else if (!rulesModal.classList.contains("hidden")) {
       rulesModal.classList.add("hidden");
     } else if (!gameoverModal.classList.contains("hidden")) {
-      gameoverModal.classList.add("hidden");
+      return;
     } else if (difficultyModal && !difficultyModal.classList.contains("hidden")) {
       backToSetupFromDifficulty();
     } else if (!setupModal.classList.contains("hidden")) {
