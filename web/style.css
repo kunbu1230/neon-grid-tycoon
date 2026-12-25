@@ -5310,6 +5310,34 @@ body.bg-mood-gold .room-window-mood {
   border-top: 1px dashed rgba(0, 229, 255, 0.24);
 }
 
+.settings-bgm-select-row {
+  display: flex;
+  align-items: center;
+}
+
+.settings-bgm-select {
+  width: 100%;
+  padding: 6px 9px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #dff8ff;
+  background: rgba(6, 10, 22, 0.92);
+  border: 1px solid rgba(0, 229, 255, 0.34);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.settings-bgm-select:focus {
+  outline: none;
+  border-color: var(--cyan);
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.32);
+}
+
+.settings-bgm-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .settings-bgm-title {
   flex: 1;
   min-width: 0;

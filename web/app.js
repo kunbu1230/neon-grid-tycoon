@@ -80,6 +80,7 @@ let activeCompTab = "shop"; // "shop" | "tech" | "finance" | "standings" | "logs
 let handDrawerOpen = false;
 let lastTurnKey = null;
 let isEndingTurn = false;
+let isBootTransitioning = false;
 let hasFlippedCalendar = false;
 let actionInFlight = false;
 let lastActionFeedback = null;
@@ -2349,11 +2350,27 @@ document.getElementById("btn-close-setup").addEventListener("click", () => {
   setupModal.classList.add("hidden");
 });
 
-btnResumeGame.addEventListener("click", () => {
-  if (btnResumeGame.disabled || !currentState || currentState.phase === "idle") return;
+btnResumeGame.addEventListener("click", async () => {
+  if (btnResumeGame.disabled || !currentState || currentState.phase === "idle" || isBootTransitioning) return;
   playSfx("ui_click");
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
+
+  const active = currentState.active_player;
+  const corpName = active?.name || "霓虹財團";
+  const avatar = active?.avatar || active?.persona || selectedAvatar;
+  const diffTitle = currentState.difficulty_meta?.title || "市場競爭";
+  const dayNum = Number(currentState.round) || 1;
+
+  await playGameStartTransition({
+    corpName,
+    avatar,
+    diffTitle,
+    dayNum,
+    isResume: true,
+    apiPromise: Promise.resolve(null),
+    onReveal() {},
+  });
 });
 
 document.querySelectorAll("#avatar-picker .avatar-choice").forEach((btn) => {
@@ -2407,8 +2424,16 @@ function backToSetupFromDifficulty() {
 document.getElementById("btn-diff-back").addEventListener("click", backToSetupFromDifficulty);
 document.getElementById("btn-diff-back-top").addEventListener("click", backToSetupFromDifficulty);
 
-function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onReveal }) {
+function playGameStartTransition({ corpName, avatar, diffTitle, dayNum = 1, isResume = false, apiPromise, onReveal }) {
   return new Promise((resolve) => {
+    if (isBootTransitioning) {
+      Promise.resolve(apiPromise).then((data) => {
+        if (onReveal) onReveal(data);
+        resolve(data);
+      });
+      return;
+    }
+
     const overlay = document.getElementById("boot-transition");
     const idBox = document.getElementById("boot-id-box");
     const avatarImg = document.getElementById("boot-avatar");
@@ -2431,6 +2456,7 @@ function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onRe
       return;
     }
 
+    isBootTransitioning = true;
     let settled = false;
     let skipped = false;
     const timers = [];
@@ -2464,6 +2490,7 @@ function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onRe
       if (immediate) {
         overlay.classList.add("hidden");
         overlay.classList.remove("is-revealing");
+        isBootTransitioning = false;
         resolve(data);
         return;
       }
@@ -2472,6 +2499,7 @@ function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onRe
       setTimeout(() => {
         overlay.classList.add("hidden");
         overlay.classList.remove("is-revealing");
+        isBootTransitioning = false;
         resolve(data);
       }, 320);
     }
@@ -2494,7 +2522,12 @@ function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onRe
     if (idBox) idBox.classList.remove("is-verified");
     if (avatarImg) avatarImg.src = personaAvatarUrl(avatar);
     if (verifiedEl) verifiedEl.textContent = "SCANNING";
-    if (line1) line1.classList.remove("is-show");
+    if (line1) {
+      line1.textContent = isResume
+        ? "> NEON-OS v7.0 // RECONNECTING GRID..."
+        : "> NEON-OS v7.0 // GRID LINK INITIALIZING...";
+      line1.classList.remove("is-show");
+    }
     if (line2) {
       line2.textContent = `> CORP: ${corpName} // ${diffTitle}`;
       line2.classList.remove("is-show");
@@ -2504,7 +2537,10 @@ function playGameStartTransition({ corpName, avatar, diffTitle, apiPromise, onRe
       line3.classList.remove("is-show");
     }
     if (barFill) barFill.style.width = "0%";
-    if (stamp) stamp.classList.remove("is-show");
+    if (stamp) {
+      stamp.textContent = `GRID ONLINE // DAY ${String(dayNum).padStart(2, "0")}`;
+      stamp.classList.remove("is-show");
+    }
 
     window.addEventListener("keydown", onKeySkip, true);
 
@@ -2890,6 +2926,42 @@ function initJukeboxUi() {
   const compPlayingDot = document.getElementById("comp-bgm-playing");
   const settingsTitleEl = document.getElementById("settings-bgm-title");
   const settingsToggleEl = document.getElementById("btn-settings-bgm-toggle");
+  const selectSettingsBgm = document.getElementById("select-settings-bgm");
+
+  if (selectSettingsBgm && Array.isArray(window.NeonAudio.BGM_TRACKS) && window.NeonAudio.BGM_TRACKS.length > 0) {
+    selectSettingsBgm.innerHTML = "";
+    const featGroup = document.createElement("optgroup");
+    featGroup.label = "★ 精選曲目";
+    const allGroup = document.createElement("optgroup");
+    allGroup.label = "💿 全部曲目";
+
+    window.NeonAudio.BGM_TRACKS.forEach((t, idx) => {
+      const label = `#${String(idx + 1).padStart(2, "0")} ${t.title}`;
+      if (t.featured) {
+        const optF = document.createElement("option");
+        optF.value = String(idx);
+        optF.textContent = label;
+        featGroup.appendChild(optF);
+      }
+      const optA = document.createElement("option");
+      optA.value = String(idx);
+      optA.textContent = label;
+      allGroup.appendChild(optA);
+    });
+
+    if (featGroup.children.length > 0) selectSettingsBgm.appendChild(featGroup);
+    selectSettingsBgm.appendChild(allGroup);
+
+    selectSettingsBgm.addEventListener("change", () => {
+      const idx = Number(selectSettingsBgm.value);
+      if (Number.isNaN(idx)) return;
+      playSfx("ui_click");
+      const ok = window.NeonAudio.playTrack(idx);
+      if (!ok) {
+        showToast("請先將音樂檔放入 web/assets/bgm/ 資料夾", "error");
+      }
+    });
+  }
 
   let jbFilter = "featured";
   let lastRenderedTrackId = null;
@@ -3049,6 +3121,15 @@ function initJukeboxUi() {
     }
     if (settingsToggleEl) {
       settingsToggleEl.textContent = st.playing ? "⏸" : "▶";
+    }
+    if (selectSettingsBgm) {
+      selectSettingsBgm.disabled = !st.available;
+      if (st.available) {
+        const targetVal = String(st.trackIndex);
+        if (selectSettingsBgm.querySelector(`option[value="${targetVal}"]`)) {
+          selectSettingsBgm.value = targetVal;
+        }
+      }
     }
 
     renderTrackList(st);

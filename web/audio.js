@@ -1448,7 +1448,7 @@
     if (bootVoiceBuffer) return Promise.resolve(bootVoiceBuffer);
     if (bootVoicePromise) return bootVoicePromise;
     if (!ensureContext()) return Promise.resolve(null);
-    bootVoicePromise = fetch("/assets/sfx/boot_welcome.wav?v=1", { cache: "force-cache" })
+    bootVoicePromise = fetch("/assets/sfx/boot_welcome.wav?v=2", { cache: "force-cache" })
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .then((buf) => (buf && ctx ? ctx.decodeAudioData(buf) : null))
       .then((decoded) => {
@@ -1490,7 +1490,7 @@
       source.buffer = buffer;
       const hp = ctx.createBiquadFilter();
       hp.type = "highpass";
-      hp.frequency.value = 300;
+      hp.frequency.value = 380;
       const g = ctx.createGain();
       g.gain.value = 0.86;
       source.connect(hp);
