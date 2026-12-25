@@ -1,0 +1,38 @@
+{
+  "name": "NEON GRID — Rainy Night Jazz Collection",
+  "total_duration": 861.2,
+  "tracks": [
+    {
+      "id": "saxophone_rainy_night",
+      "title": "Saxophone Jazz — Rainy Night",
+      "start": 0.0,
+      "end": 187.8,
+      "category": "main",
+      "featured": true
+    },
+    {
+      "id": "smooth_cozy_sax",
+      "title": "Smooth Cozy Saxophone",
+      "start": 188.2,
+      "end": 502.9,
+      "category": "main",
+      "featured": true
+    },
+    {
+      "id": "relaxing_jazz_rain",
+      "title": "Relaxing Rainy Night Jazz",
+      "start": 503.3,
+      "end": 696.0,
+      "category": "main",
+      "featured": true
+    },
+    {
+      "id": "midnight_rainy_jazz",
+      "title": "Midnight Rainy Jazz",
+      "start": 696.4,
+      "end": null,
+      "category": "main",
+      "featured": true
+    }
+  ]
+}

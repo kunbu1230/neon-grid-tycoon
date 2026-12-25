@@ -124,26 +124,54 @@ def _discover_bgm_info() -> Dict[str, Any]:
         for entry in bgm_dir.iterdir():
             if entry.is_file() and entry.suffix.lower() in BGM_EXTENSIONS:
                 candidates.append(entry)
-    if not candidates:
+    if candidates:
+        best = max(candidates, key=lambda p: p.stat().st_size)
+        size_mb = round(best.stat().st_size / (1024 * 1024), 1)
         return {
             "ok": True,
-            "available": False,
-            "url": None,
-            "filename": None,
-            "size_mb": 0,
+            "available": True,
+            "url": f"/assets/bgm/{quote(best.name)}",
+            "filename": best.name,
+            "size_mb": size_mb,
             "folder": folder_label,
             "cloud_mode": cloud,
+            "source_kind": "local_ost",
+            "tracks": None,
         }
-    best = max(candidates, key=lambda p: p.stat().st_size)
-    size_mb = round(best.stat().st_size / (1024 * 1024), 1)
+
+    # 線上／精簡備援：若本機無 VA-11 HALL-A 音檔，改載入內建雨夜爵士合輯
+    online_dir = WEB_DIR / "assets" / "bgm_online"
+    online_mp3 = online_dir / "neon_jazz_collection.mp3"
+    online_manifest = online_dir / "manifest.json"
+    if online_mp3.is_file() and online_manifest.is_file():
+        try:
+            manifest = json.loads(online_manifest.read_text(encoding="utf-8"))
+            tracks = manifest.get("tracks")
+            if isinstance(tracks, list) and len(tracks) > 0:
+                return {
+                    "ok": True,
+                    "available": True,
+                    "url": "/assets/bgm_online/neon_jazz_collection.mp3",
+                    "filename": "neon_jazz_collection.mp3",
+                    "size_mb": round(online_mp3.stat().st_size / (1024 * 1024), 1),
+                    "folder": folder_label,
+                    "cloud_mode": cloud,
+                    "source_kind": "online_jazz",
+                    "tracks": tracks,
+                }
+        except Exception:
+            pass
+
     return {
         "ok": True,
-        "available": True,
-        "url": f"/assets/bgm/{quote(best.name)}",
-        "filename": best.name,
-        "size_mb": size_mb,
+        "available": False,
+        "url": None,
+        "filename": None,
+        "size_mb": 0,
         "folder": folder_label,
         "cloud_mode": cloud,
+        "source_kind": "none",
+        "tracks": None,
     }
 
 

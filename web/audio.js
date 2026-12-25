@@ -17,7 +17,7 @@
   };
 
   // VA-11 Hall-A OST chapters mapped to YouTube 1XWI9VWhRZc (39 main OST tracks)
-  const BGM_TRACKS = [
+  const OST_BGM_TRACKS = [
     { id: "hopes_and_dreams", title: "Hopes and Dreams", start: 0, end: 47, category: "main", featured: false },
     { id: "a_neon_glow", title: "A Neon Glow Lights the Way", start: 47, end: 200, category: "main", featured: true },
     { id: "welcome_to_va11_halla", title: "Welcome to VA-11 HALL-A", start: 200, end: 388, category: "main", featured: true },
@@ -106,7 +106,8 @@
 
   // Chapter-based HTML5 <audio> BGM state
   let bgmEl = null;
-  let bgmInfo = { available: false, url: null, filename: null, sizeMb: 0, folder: "", cloudMode: false };
+  let activeBgmTracks = OST_BGM_TRACKS;
+  let bgmInfo = { available: false, url: null, filename: null, sizeMb: 0, folder: "", cloudMode: false, sourceKind: "none" };
   let bgmTrackIndex = resolveTrackIndex(settings.bgmTrackId);
   let bgmUserPaused = false;
   let bgmUnlocked = false;
@@ -119,13 +120,13 @@
   function resolveTrackIndex(indexOrId) {
     if (typeof indexOrId === "number" && Number.isFinite(indexOrId)) {
       const idx = Math.floor(indexOrId);
-      if (idx >= 0 && idx < BGM_TRACKS.length) return idx;
+      if (idx >= 0 && idx < activeBgmTracks.length) return idx;
     }
     if (typeof indexOrId === "string") {
-      const found = BGM_TRACKS.findIndex((tr) => tr.id === indexOrId);
+      const found = activeBgmTracks.findIndex((tr) => tr.id === indexOrId);
       if (found >= 0) return found;
     }
-    const fallback = BGM_TRACKS.findIndex((tr) => tr.id === "every_day_is_night");
+    const fallback = activeBgmTracks.findIndex((tr) => tr.id === "every_day_is_night");
     return fallback >= 0 ? fallback : 0;
   }
 
@@ -1140,7 +1141,7 @@
   }
 
   function getBgmState() {
-    const track = BGM_TRACKS[bgmTrackIndex] || BGM_TRACKS[0];
+    const track = activeBgmTracks[bgmTrackIndex] || activeBgmTracks[0];
     const bounds = getTrackBounds(track);
     let elapsed = 0;
     if (bgmEl && bgmInfo.available && Number.isFinite(bgmEl.currentTime)) {
@@ -1152,6 +1153,7 @@
     return {
       available: bgmInfo.available,
       cloudMode: bgmInfo.cloudMode,
+      sourceKind: bgmInfo.sourceKind || "none",
       filename: bgmInfo.filename,
       sizeMb: bgmInfo.sizeMb,
       folder: bgmInfo.folder,
@@ -1163,7 +1165,7 @@
       mode: settings.bgmMode,
       trackIndex: bgmTrackIndex,
       track,
-      tracks: BGM_TRACKS,
+      tracks: activeBgmTracks,
       elapsed,
       duration: bounds.duration,
       ratio: bounds.duration > 0 ? clamp01(elapsed / bounds.duration) : 0,
@@ -1219,7 +1221,7 @@
       notifyBgmListeners(true);
     });
     bgmEl.addEventListener("timeupdate", () => {
-      const track = BGM_TRACKS[bgmTrackIndex];
+      const track = activeBgmTracks[bgmTrackIndex];
       if (!track || bgmSeeking || bgmEl.paused) {
         notifyBgmListeners(false);
         return;
@@ -1242,10 +1244,10 @@
   }
 
   function pickRandomOtherTrack(curIdx) {
-    if (BGM_TRACKS.length <= 1) return 0;
+    if (activeBgmTracks.length <= 1) return 0;
     let next = curIdx;
     while (next === curIdx) {
-      next = Math.floor(Math.random() * BGM_TRACKS.length);
+      next = Math.floor(Math.random() * activeBgmTracks.length);
     }
     return next;
   }
@@ -1259,8 +1261,8 @@
       playTrack(pickRandomOtherTrack(bgmTrackIndex), { fade: true });
       return;
     }
-    const nextIdx = (bgmTrackIndex + 1) % BGM_TRACKS.length;
-    const nextTrackObj = BGM_TRACKS[nextIdx];
+    const nextIdx = (bgmTrackIndex + 1) % activeBgmTracks.length;
+    const nextTrackObj = activeBgmTracks[nextIdx];
     if (nextIdx !== 0 && nextTrackObj && Math.abs(nextTrackObj.start - trackEnd) <= 1.0) {
       // Gapless advance for contiguous chapters in the single OST file
       bgmTrackIndex = nextIdx;
@@ -1318,7 +1320,7 @@
   function playTrack(indexOrId, opts) {
     const o = opts || {};
     bgmTrackIndex = resolveTrackIndex(indexOrId);
-    const track = BGM_TRACKS[bgmTrackIndex];
+    const track = activeBgmTracks[bgmTrackIndex];
     settings.bgmTrackId = track.id;
     saveSettings();
     bgmUserPaused = false;
@@ -1347,7 +1349,7 @@
       return false;
     }
     bgmUserPaused = false;
-    const track = BGM_TRACKS[bgmTrackIndex];
+    const track = activeBgmTracks[bgmTrackIndex];
     const { start, end } = getTrackBounds(track);
     if (el.currentTime < start - 0.5 || (end !== null && el.currentTime >= end - 0.3)) {
       return playTrack(bgmTrackIndex, { fade: true });
@@ -1366,25 +1368,25 @@
     const nextIdx =
       settings.bgmMode === "shuffle"
         ? pickRandomOtherTrack(bgmTrackIndex)
-        : (bgmTrackIndex + 1) % BGM_TRACKS.length;
+        : (bgmTrackIndex + 1) % activeBgmTracks.length;
     return playTrack(nextIdx, { fade: true });
   }
 
   function prevTrack() {
-    const track = BGM_TRACKS[bgmTrackIndex];
+    const track = activeBgmTracks[bgmTrackIndex];
     if (bgmEl && bgmInfo.available && track && bgmEl.currentTime - track.start > 4) {
       return playTrack(bgmTrackIndex, { fade: false });
     }
     const prevIdx =
       settings.bgmMode === "shuffle"
         ? pickRandomOtherTrack(bgmTrackIndex)
-        : (bgmTrackIndex - 1 + BGM_TRACKS.length) % BGM_TRACKS.length;
+        : (bgmTrackIndex - 1 + activeBgmTracks.length) % activeBgmTracks.length;
     return playTrack(prevIdx, { fade: true });
   }
 
   function seekTrackRatio(ratio) {
     if (!bgmInfo.available || !bgmEl) return;
-    const track = BGM_TRACKS[bgmTrackIndex];
+    const track = activeBgmTracks[bgmTrackIndex];
     const { start, duration } = getTrackBounds(track);
     if (duration <= 0) return;
     const target = start + clamp01(ratio) * duration;
@@ -1425,6 +1427,9 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const prevUrl = bgmInfo.url;
+      activeBgmTracks =
+        Array.isArray(data.tracks) && data.tracks.length > 0 ? data.tracks : OST_BGM_TRACKS;
+      bgmTrackIndex = resolveTrackIndex(settings.bgmTrackId);
       bgmInfo = {
         available: Boolean(data.available && data.url),
         url: data.url || null,
@@ -1432,6 +1437,7 @@
         sizeMb: Number(data.size_mb) || 0,
         folder: data.folder || "",
         cloudMode: Boolean(data.cloud_mode),
+        sourceKind: data.source_kind || "none",
       };
       bgmError = "";
       if (bgmInfo.available && bgmInfo.url !== prevUrl) {
@@ -1675,7 +1681,9 @@
     setSfxMuted,
     setRainVolume,
     setRainMuted,
-    BGM_TRACKS,
+    get BGM_TRACKS() {
+      return activeBgmTracks;
+    },
     refreshBgmSource,
     getBgmState,
     onBgmChange,

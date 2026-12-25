@@ -3326,30 +3326,50 @@ function initJukeboxUi() {
   const settingsToggleEl = document.getElementById("btn-settings-bgm-toggle");
   const selectSettingsBgm = document.getElementById("select-settings-bgm");
 
-  if (selectSettingsBgm && Array.isArray(window.NeonAudio.BGM_TRACKS) && window.NeonAudio.BGM_TRACKS.length > 0) {
-    selectSettingsBgm.innerHTML = "";
-    const featGroup = document.createElement("optgroup");
-    featGroup.label = "★ 精選曲目";
-    const allGroup = document.createElement("optgroup");
-    allGroup.label = "💿 全部曲目";
+  let lastTrackSig = "";
 
-    window.NeonAudio.BGM_TRACKS.forEach((t, idx) => {
-      const label = `#${String(idx + 1).padStart(2, "0")} ${t.title}`;
-      if (t.featured) {
-        const optF = document.createElement("option");
-        optF.value = String(idx);
-        optF.textContent = label;
-        featGroup.appendChild(optF);
-      }
-      const optA = document.createElement("option");
-      optA.value = String(idx);
-      optA.textContent = label;
-      allGroup.appendChild(optA);
-    });
+  function syncBgmTrackCatalog(tracks) {
+    const list = Array.isArray(tracks) ? tracks : [];
+    const sig = list.map((t) => t.id).join("|");
+    if (sig === lastTrackSig) return false;
+    lastTrackSig = sig;
 
-    if (featGroup.children.length > 0) selectSettingsBgm.appendChild(featGroup);
-    selectSettingsBgm.appendChild(allGroup);
+    if (filtersWrap) {
+      const featCount = list.filter((t) => t.featured).length;
+      const btnFeat = filtersWrap.querySelector('[data-jb-filter="featured"]');
+      const btnAll = filtersWrap.querySelector('[data-jb-filter="all"]');
+      if (btnFeat) btnFeat.textContent = `★ 精選 ${featCount} 首`;
+      if (btnAll) btnAll.textContent = `💿 全部曲目 (${list.length})`;
+    }
 
+    if (selectSettingsBgm && list.length > 0) {
+      selectSettingsBgm.innerHTML = "";
+      const featGroup = document.createElement("optgroup");
+      featGroup.label = "★ 精選曲目";
+      const allGroup = document.createElement("optgroup");
+      allGroup.label = "💿 全部曲目";
+
+      list.forEach((t, idx) => {
+        const label = `#${String(idx + 1).padStart(2, "0")} ${t.title}`;
+        if (t.featured) {
+          const optF = document.createElement("option");
+          optF.value = String(idx);
+          optF.textContent = label;
+          featGroup.appendChild(optF);
+        }
+        const optA = document.createElement("option");
+        optA.value = String(idx);
+        optA.textContent = label;
+        allGroup.appendChild(optA);
+      });
+
+      if (featGroup.children.length > 0) selectSettingsBgm.appendChild(featGroup);
+      selectSettingsBgm.appendChild(allGroup);
+    }
+    return true;
+  }
+
+  if (selectSettingsBgm) {
     selectSettingsBgm.addEventListener("change", () => {
       const idx = Number(selectSettingsBgm.value);
       if (Number.isNaN(idx)) return;
@@ -3360,6 +3380,7 @@ function initJukeboxUi() {
       }
     });
   }
+  syncBgmTrackCatalog(window.NeonAudio.BGM_TRACKS);
 
   let jbFilter = "featured";
   let lastRenderedTrackId = null;
@@ -3438,6 +3459,10 @@ function initJukeboxUi() {
   }
 
   function renderJukebox(st) {
+    const catalogChanged = syncBgmTrackCatalog(st.tracks);
+    if (catalogChanged) {
+      lastRenderedTrackId = null;
+    }
     if (missingBanner) {
       missingBanner.classList.toggle("hidden", st.available);
       if (!st.available) {
