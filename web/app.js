@@ -385,7 +385,7 @@ function applyDeviceState() {
     if (deskCorpBadge) deskCorpBadge.classList.add("hidden");
     closeHandDrawer();
     if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
-      window.NeonAudio.setContext({ active: false, device: "room", mood: "ops" });
+      window.NeonAudio.setContext({ active: true, device: "title", mood: "ops" });
     }
     return;
   }

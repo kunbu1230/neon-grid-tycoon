@@ -76,6 +76,11 @@
   let sfxGain = null;
   let sfxRoomSend = null;
   let rainGain = null;
+  let synthRainGain = null;
+  let realRainBuffer = null;
+  let realRainPromise = null;
+  let realRainActive = false;
+  let realRainTimer = null;
   let noiseBuffer = null;
   let whiteNoiseBuffer = null;
 
@@ -179,6 +184,10 @@
     rainGain.gain.value = 0;
     rainGain.connect(compressor);
 
+    synthRainGain = ctx.createGain();
+    synthRainGain.gain.value = 1;
+    synthRainGain.connect(rainGain);
+
     noiseBuffer = createPinkNoiseBuffer(ctx, 4.0);
     whiteNoiseBuffer = createWhiteNoiseBuffer(ctx, 1.5);
     return ctx;
@@ -268,11 +277,80 @@
     return Boolean(c);
   }
 
+  function loadRealRainBuffer() {
+    if (realRainBuffer) return Promise.resolve(realRainBuffer);
+    if (realRainPromise) return realRainPromise;
+    if (!ensureContext()) return Promise.resolve(null);
+    realRainPromise = fetch("/assets/sfx/rain_loop.mp3?v=1", { cache: "force-cache" })
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf && ctx ? ctx.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        realRainBuffer = decoded || null;
+        return realRainBuffer;
+      })
+      .catch(() => {
+        realRainPromise = null;
+        return null;
+      });
+    return realRainPromise;
+  }
+
+  function startRealRainLoop() {
+    if (realRainActive || !ctx || !realRainBuffer || !rainGain) return;
+    realRainActive = true;
+
+    // 淡出合成備援雨聲並停用假滴水聲
+    if (synthRainGain) {
+      synthRainGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.35);
+    }
+    if (dropletTimer) {
+      clearTimeout(dropletTimer);
+      dropletTimer = null;
+    }
+    applyRainTargetGain();
+
+    const trim = 0.06;
+    const xfade = 1.6;
+    const usable = Math.max(4.0, realRainBuffer.duration - trim * 2);
+    const step = Math.max(2.0, usable - xfade);
+    let nextStartAt = ctx.currentTime + 0.02;
+
+    function scheduleSegment(startAt) {
+      if (!realRainActive || !ctx || !realRainBuffer || !rainGain) return;
+      const src = ctx.createBufferSource();
+      src.buffer = realRainBuffer;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, startAt);
+      g.gain.linearRampToValueAtTime(1.0, startAt + xfade);
+      g.gain.setValueAtTime(1.0, startAt + step);
+      g.gain.linearRampToValueAtTime(0.0001, startAt + step + xfade);
+      src.connect(g);
+      g.connect(rainGain);
+      src.start(startAt, trim, usable);
+      src.stop(startAt + step + xfade + 0.05);
+    }
+
+    scheduleSegment(nextStartAt);
+    nextStartAt += step;
+
+    function tickSchedule() {
+      if (!realRainActive || !ctx) return;
+      while (nextStartAt < ctx.currentTime + 2.5) {
+        scheduleSegment(nextStartAt);
+        nextStartAt += step;
+      }
+      realRainTimer = setTimeout(tickSchedule, 750);
+    }
+    realRainTimer = setTimeout(tickSchedule, 750);
+  }
+
   function startRainBedIfNeeded() {
     if (rainStarted || !ctx || !noiseBuffer || !rainGain) return;
     rainStarted = true;
 
-    // 1. Soft muffled drizzle outside office glass (highpass removes heavy storm boom)
+    const synthDest = synthRainGain || rainGain;
+
+    // 1. Soft muffled drizzle outside office glass (fallback until real rain_loop.mp3 loads)
     const srcLow = ctx.createBufferSource();
     srcLow.buffer = noiseBuffer;
     srcLow.loop = true;
@@ -289,7 +367,7 @@
     srcLow.connect(hp);
     hp.connect(lp);
     lp.connect(lowMix);
-    lowMix.connect(rainGain);
+    lowMix.connect(synthDest);
     srcLow.start();
 
     // 2. Delicate soft mist shimmer
@@ -304,10 +382,15 @@
     highMix.gain.value = 0.075;
     srcHigh.connect(bp);
     bp.connect(highMix);
-    highMix.connect(rainGain);
+    highMix.connect(synthDest);
     srcHigh.start(0, 1.3);
 
     scheduleDropletLoop();
+
+    // 3. 嘗試載入真實錄音窗雨循環並平滑切換
+    loadRealRainBuffer().then((buf) => {
+      if (buf) startRealRainLoop();
+    });
   }
 
   function applySfxGain() {
@@ -320,9 +403,11 @@
     if (!ctx || !rainGain) return;
     let target = 0;
     if (rainState.active && !settings.rainMuted && settings.rainVolume > 0) {
-      const deviceScale = rainState.device === "room" ? 1.0 : 0.58;
+      const deviceScale =
+        rainState.device === "room" ? 1.0 : rainState.device === "title" ? 0.85 : 0.55;
       const moodScale = rainState.mood === "gold" ? 1.12 : 1.0;
-      target = settings.rainVolume * 0.22 * deviceScale * moodScale;
+      const baseScale = realRainActive ? 0.68 : 0.22;
+      target = settings.rainVolume * baseScale * deviceScale * moodScale;
     }
     rainGain.gain.setTargetAtTime(target, ctx.currentTime, 0.35);
   }
@@ -332,7 +417,7 @@
       clearTimeout(dropletTimer);
       dropletTimer = null;
     }
-    if (!rainState.active || settings.rainMuted || settings.rainVolume <= 0) {
+    if (realRainActive || !rainState.active || settings.rainMuted || settings.rainVolume <= 0) {
       return;
     }
     const delayMs =
