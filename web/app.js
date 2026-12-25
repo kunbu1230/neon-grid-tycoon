@@ -489,7 +489,8 @@ function closeSettingsModal() {
 function openTitleScreen() {
   const hasActiveGame = Boolean(currentState && currentState.phase !== "idle");
   if (btnResumeGame) {
-    btnResumeGame.classList.toggle("hidden", !hasActiveGame);
+    btnResumeGame.disabled = !hasActiveGame;
+    btnResumeGame.setAttribute("aria-disabled", String(!hasActiveGame));
   }
   setupModal.classList.add("hidden");
   startModal.classList.remove("hidden");
@@ -2349,6 +2350,7 @@ document.getElementById("btn-close-setup").addEventListener("click", () => {
 });
 
 btnResumeGame.addEventListener("click", () => {
+  if (btnResumeGame.disabled || !currentState || currentState.phase === "idle") return;
   playSfx("ui_click");
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
@@ -2542,8 +2544,12 @@ if (btnStartSettings) {
 }
 
 document.querySelectorAll(".title-menu-item").forEach((el) => {
-  el.addEventListener("mouseenter", () => playSfx("hover_subtle"));
-  el.addEventListener("focus", () => playSfx("hover_subtle"));
+  el.addEventListener("mouseenter", () => {
+    if (!el.disabled) playSfx("hover_subtle");
+  });
+  el.addEventListener("focus", () => {
+    if (!el.disabled) playSfx("hover_subtle");
+  });
 });
 
 document.getElementById("btn-close-rules").addEventListener("click", () => {

@@ -2274,8 +2274,8 @@ body.bg-mood-gold .room-window-mood {
   transition: color 0.14s ease;
 }
 
-.title-menu-item:hover,
-.title-menu-item:focus-visible {
+.title-menu-item:hover:not(:disabled),
+.title-menu-item:focus-visible:not(:disabled) {
   color: #f4feff;
   transform: translateX(8px);
   text-shadow:
@@ -2285,20 +2285,30 @@ body.bg-mood-gold .room-window-mood {
   outline: none;
 }
 
-.title-menu-item:hover .title-menu-cursor,
-.title-menu-item:focus-visible .title-menu-cursor {
+.title-menu-item:hover:not(:disabled) .title-menu-cursor,
+.title-menu-item:focus-visible:not(:disabled) .title-menu-cursor {
   opacity: 1;
   transform: translateX(0);
 }
 
-.title-menu-item:hover .title-menu-sub,
-.title-menu-item:focus-visible .title-menu-sub {
+.title-menu-item:hover:not(:disabled) .title-menu-sub,
+.title-menu-item:focus-visible:not(:disabled) .title-menu-sub {
   color: rgba(110, 244, 255, 0.85);
 }
 
-.title-menu-item:active {
+.title-menu-item:active:not(:disabled) {
   transform: translateX(10px) scale(0.99);
   filter: brightness(1.18);
+}
+
+.title-menu-item:disabled {
+  color: rgba(130, 155, 180, 0.26);
+  cursor: not-allowed;
+  text-shadow: none;
+}
+
+.title-menu-item:disabled .title-menu-sub {
+  color: rgba(110, 135, 160, 0.2);
 }
 
 .title-foot-note {
