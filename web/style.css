@@ -2835,42 +2835,50 @@ body.bg-mood-gold .room-window-mood {
 }
 
 .gameover-card {
-  max-width: 860px;
+  display: block;
+  width: min(880px, 94vw);
+  max-width: 880px;
   max-height: 92vh;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 20px 22px;
+  padding: 18px 20px;
   background: linear-gradient(165deg, rgba(10, 18, 34, 0.97), rgba(14, 12, 28, 0.98));
-  border: 1px solid rgba(0, 240, 255, 0.32);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 36px rgba(0, 240, 255, 0.08);
+  border: 1px solid rgba(0, 240, 255, 0.34);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 36px rgba(0, 240, 255, 0.08);
+}
+
+.gameover-card > * + * {
+  margin-top: 12px;
+}
+
+.gameover-top-grid {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 12px;
+  align-items: stretch;
 }
 
 .gameover-hero {
-  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
+  gap: 12px;
+  padding: 14px 16px;
   border-radius: 12px;
-  overflow: hidden;
   border: 1px solid rgba(0, 240, 255, 0.35);
-  background: radial-gradient(circle at 88% 20%, rgba(245, 183, 0, 0.16), transparent 55%),
+  background: radial-gradient(circle at 88% 20%, rgba(245, 183, 0, 0.16), transparent 58%),
     linear-gradient(135deg, rgba(12, 30, 52, 0.92), rgba(18, 22, 44, 0.94));
 }
 
 .gameover-hero.is-victory {
   border-color: rgba(245, 183, 0, 0.6);
-  box-shadow: inset 0 0 28px rgba(245, 183, 0, 0.12), 0 0 24px rgba(245, 183, 0, 0.14);
+  box-shadow: inset 0 0 24px rgba(245, 183, 0, 0.11);
 }
 
 .gameover-hero.is-defeat {
-  border-color: rgba(255, 92, 114, 0.55);
-  background: radial-gradient(circle at 88% 20%, rgba(255, 92, 114, 0.2), transparent 55%),
+  border-color: rgba(255, 92, 114, 0.56);
+  background: radial-gradient(circle at 88% 20%, rgba(255, 92, 114, 0.2), transparent 58%),
     linear-gradient(135deg, rgba(38, 14, 24, 0.94), rgba(20, 14, 30, 0.96));
-  box-shadow: inset 0 0 28px rgba(255, 92, 114, 0.14);
+  box-shadow: inset 0 0 24px rgba(255, 92, 114, 0.13);
 }
 
 .gameover-hero-main {
@@ -2879,10 +2887,10 @@ body.bg-mood-gold .room-window-mood {
 }
 
 .gameover-kicker {
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
   color: rgba(0, 240, 255, 0.8);
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 
 .gameover-hero.is-defeat .gameover-kicker {
@@ -2890,15 +2898,15 @@ body.bg-mood-gold .room-window-mood {
 }
 
 .gameover-badge-row {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .gameover-outcome-tag {
   display: inline-block;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  padding: 2px 9px;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
   border-radius: 4px;
   border: 1px solid rgba(245, 183, 0, 0.55);
   background: rgba(245, 183, 0, 0.14);
@@ -2911,49 +2919,30 @@ body.bg-mood-gold .room-window-mood {
   color: #ff94a3;
 }
 
-.gameover-hero-identity {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.gameover-hero-avatar {
-  width: 58px;
-  height: 58px;
-  flex-shrink: 0;
-  border: 2px solid rgba(245, 183, 0, 0.65);
-}
-
-.gameover-hero.is-defeat .gameover-hero-avatar {
-  border-color: rgba(255, 92, 114, 0.65);
-}
-
-.gameover-hero-text {
-  min-width: 0;
-}
-
-.gameover-hero-text h2 {
-  margin: 0 0 4px 0;
-  font-size: 1.32rem;
+.gameover-title {
+  margin: 0 0 3px 0;
+  font-size: 1.15rem;
   line-height: 1.25;
+  color: var(--text-main);
 }
 
 .gameover-subtitle {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
   color: var(--text-dim);
 }
 
 .gameover-meta-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 5px;
+  margin-top: 8px;
 }
 
 .gameover-meta-pill {
-  font-size: 0.72rem;
-  padding: 2px 8px;
+  font-size: 0.68rem;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -2962,46 +2951,46 @@ body.bg-mood-gold .room-window-mood {
 
 .gameover-grade-box {
   flex-shrink: 0;
-  width: 82px;
-  height: 82px;
+  width: 68px;
+  height: 68px;
   border-radius: 10px;
-  border: 2px solid rgba(245, 183, 0, 0.72);
-  background: rgba(6, 12, 24, 0.72);
+  border: 2px solid rgba(245, 183, 0, 0.75);
+  background: rgba(6, 12, 24, 0.78);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: rotate(-4deg);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  transform: rotate(-3deg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 
 .gameover-hero.is-defeat .gameover-grade-box {
-  border-color: rgba(255, 92, 114, 0.72);
+  border-color: rgba(255, 92, 114, 0.75);
 }
 
 .gameover-grade-label {
   font-size: 0.62rem;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   color: var(--text-dim);
 }
 
 .gameover-grade {
-  font-size: 2.35rem;
+  font-size: 2rem;
   font-weight: 900;
   line-height: 1;
   color: var(--gold);
-  text-shadow: 0 0 18px rgba(245, 183, 0, 0.55);
+  text-shadow: 0 0 16px rgba(245, 183, 0, 0.5);
 }
 
 .gameover-hero.is-defeat .gameover-grade {
   color: #ff7c8f;
-  text-shadow: 0 0 18px rgba(255, 92, 114, 0.5);
+  text-shadow: 0 0 16px rgba(255, 92, 114, 0.48);
 }
 
 .gameover-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .gameover-kpi {
@@ -3011,22 +3000,24 @@ body.bg-mood-gold .room-window-mood {
   border: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  gap: 2px;
 }
 
 .gameover-kpi-label {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-dim);
 }
 
 .gameover-kpi-val {
-  font-size: 1.2rem;
+  font-size: 1.18rem;
   font-weight: 800;
   color: var(--cyan);
+  line-height: 1.2;
 }
 
 .gameover-kpi-sub {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--text-dim);
 }
 
@@ -3040,18 +3031,18 @@ body.bg-mood-gold .room-window-mood {
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .gameover-section-title {
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: var(--text-main);
   letter-spacing: 0.04em;
 }
 
 .gameover-chart-wrap {
-  padding: 12px 14px;
+  padding: 10px 12px 8px;
   border-radius: 10px;
   background: rgba(6, 12, 24, 0.58);
   border: 1px solid rgba(0, 240, 255, 0.16);
@@ -3061,7 +3052,7 @@ body.bg-mood-gold .room-window-mood {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--text-dim);
 }
 
@@ -3072,124 +3063,153 @@ body.bg-mood-gold .room-window-mood {
 }
 
 .gameover-legend-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 2px;
   display: inline-block;
 }
 
 .gameover-chart {
   width: 100%;
-  min-height: 120px;
+  height: 96px;
 }
 
 .gameover-chart svg {
   width: 100%;
-  height: auto;
+  height: 100%;
   display: block;
 }
 
-.podium-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.podium-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--podium-cols, 4), minmax(0, 1fr));
+  gap: 10px;
 }
 
-.podium-item {
+.podium-cards-grid.is-solo {
+  grid-template-columns: minmax(0, 280px);
+  justify-content: center;
+}
+
+.podium-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 10px 10px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+}
+
+.podium-card.is-rank1 {
+  border-color: rgba(245, 183, 0, 0.78);
+  background: linear-gradient(180deg, rgba(245, 183, 0, 0.16), rgba(245, 183, 0, 0.04));
+  box-shadow: 0 0 18px rgba(245, 183, 0, 0.12);
+}
+
+.podium-card.is-me {
+  border-color: rgba(0, 240, 255, 0.72);
+  box-shadow: inset 0 0 16px rgba(0, 240, 255, 0.1);
+}
+
+.podium-card.is-rank1.is-me {
+  border-color: rgba(245, 183, 0, 0.9);
+  box-shadow: inset 0 0 14px rgba(0, 240, 255, 0.14), 0 0 20px rgba(245, 183, 0, 0.18);
+}
+
+.podium-card.is-eliminated {
+  opacity: 0.68;
+}
+
+.podium-card-top {
+  width: 100%;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.podium-item.rank-1 {
-  border-color: rgba(245, 183, 0, 0.75);
-  background: linear-gradient(90deg, rgba(245, 183, 0, 0.16), rgba(245, 183, 0, 0.04));
-}
-
-.podium-item.is-me {
-  box-shadow: inset 3px 0 0 var(--cyan);
-}
-
-.podium-item.is-eliminated {
-  opacity: 0.72;
-}
-
-.podium-left {
-  flex: 1;
-  min-width: 0;
+  font-size: 0.7rem;
 }
 
 .podium-rank-badge {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 5px;
   font-weight: 800;
-  font-size: 0.85rem;
-  flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.72rem;
+  background: rgba(255, 255, 255, 0.09);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--text-main);
 }
 
-.podium-item.rank-1 .podium-rank-badge {
+.podium-card.is-rank1 .podium-rank-badge {
   background: rgba(245, 183, 0, 0.22);
   border-color: var(--gold);
   color: var(--gold);
 }
 
-.podium-info {
-  flex: 1;
-  min-width: 0;
+.podium-card.is-me .podium-rank-badge {
+  border-color: var(--cyan);
 }
 
-.podium-bar-track {
-  margin-top: 5px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+.podium-status {
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.podium-status.is-me-tag {
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.podium-status.is-out {
+  color: #ff94a3;
+}
+
+.podium-card-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+}
+
+.podium-card-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-main);
+  width: 100%;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.podium-bar-fill {
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(0, 240, 255, 0.7), var(--cyan));
+.podium-card-money {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--gold);
+  line-height: 1.1;
 }
 
-.podium-item.rank-1 .podium-bar-fill {
-  background: linear-gradient(90deg, #ff9d00, var(--gold));
-}
-
-.podium-right {
-  flex-shrink: 0;
-  text-align: right;
+.podium-card-meta {
+  font-size: 0.7rem;
+  color: var(--text-dim);
 }
 
 .gameover-footer {
-  margin-top: 2px;
   padding-top: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-@media (max-width: 720px) {
-  .gameover-stats {
+@media (max-width: 740px) {
+  .gameover-top-grid {
+    grid-template-columns: 1fr;
+  }
+  .podium-cards-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .gameover-hero {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .gameover-grade-box {
-    align-self: flex-end;
-    transform: rotate(0deg);
+}
+
+@media (max-width: 440px) {
+  .podium-cards-grid {
+    grid-template-columns: 1fr;
   }
 }
 

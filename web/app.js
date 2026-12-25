@@ -248,7 +248,14 @@ async function fetchState() {
     const data = await res.json();
     if (data.state) {
       currentState = data.state;
-      renderAll();
+      if (currentState.phase === "game_over") {
+        lastTurnKey = null;
+        activeDevice = "room";
+        applyDeviceState();
+        openTitleScreen();
+      } else {
+        renderAll();
+      }
     }
   } catch (err) {
     showToast("無法讀取遊戲狀態", "error");
@@ -476,11 +483,13 @@ function closeHandDrawer() {
 }
 
 function openSettingsModal() {
-  const hasActiveGame = Boolean(currentState && currentState.phase !== "idle");
+  const onTitleCover = Boolean(startModal && !startModal.classList.contains("hidden"));
+  const canReplay = !onTitleCover && Boolean(currentState && currentState.phase === "action");
+  const canBackCover = !onTitleCover && Boolean(currentState && currentState.phase !== "idle");
   const btnReplay = document.getElementById("btn-replay-tutorial");
   const btnBackCover = document.getElementById("btn-open-new");
-  if (btnReplay) btnReplay.classList.toggle("hidden", !hasActiveGame);
-  if (btnBackCover) btnBackCover.classList.toggle("hidden", !hasActiveGame);
+  if (btnReplay) btnReplay.classList.toggle("hidden", !canReplay);
+  if (btnBackCover) btnBackCover.classList.toggle("hidden", !canBackCover);
   if (settingsModal) settingsModal.classList.remove("hidden");
 }
 
@@ -489,13 +498,18 @@ function closeSettingsModal() {
 }
 
 function openTitleScreen() {
-  const hasActiveGame = Boolean(currentState && currentState.phase !== "idle");
+  const hasActiveGame = Boolean(currentState && currentState.phase === "action");
   if (btnResumeGame) {
     btnResumeGame.disabled = !hasActiveGame;
     btnResumeGame.setAttribute("aria-disabled", String(!hasActiveGame));
   }
-  setupModal.classList.add("hidden");
-  startModal.classList.remove("hidden");
+  closeHandDrawer();
+  closeSettingsModal();
+  if (gameoverModal) gameoverModal.classList.add("hidden");
+  if (rulesModal) rulesModal.classList.add("hidden");
+  if (difficultyModal) difficultyModal.classList.add("hidden");
+  if (setupModal) setupModal.classList.add("hidden");
+  if (startModal) startModal.classList.remove("hidden");
   if (window.NeonAudio && typeof window.NeonAudio.setContext === "function") {
     window.NeonAudio.setContext({ active: false, device: "title", mood: "ops" });
   }
@@ -1872,11 +1886,11 @@ function renderGameOverChart(standings) {
   const yMax = Math.ceil(maxVal / 10) * 10;
 
   const W = 720;
-  const H = 165;
-  const padL = 46;
-  const padR = 16;
-  const padT = 14;
-  const padB = 26;
+  const H = 112;
+  const padL = 44;
+  const padR = 14;
+  const padT = 10;
+  const padB = 22;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
@@ -1884,20 +1898,20 @@ function renderGameOverChart(standings) {
   const yOf = (val) => padT + plotH - (Math.max(0, val) / yMax) * plotH;
 
   let gridSvg = "";
-  const ySteps = 4;
+  const ySteps = 2;
   for (let i = 0; i <= ySteps; i++) {
     const val = Math.round((yMax * i) / ySteps);
     const y = yOf(val).toFixed(1);
     gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,4"/>`;
-    gridSvg += `<text x="${padL - 7}" y="${Number(y) + 4}" text-anchor="end" font-size="10" fill="rgba(200,220,240,0.65)" font-family="monospace">$${val}</text>`;
+    gridSvg += `<text x="${padL - 7}" y="${Number(y) + 4}" text-anchor="end" font-size="11" fill="rgba(200,220,240,0.68)" font-family="monospace">$${val}</text>`;
   }
-  const tickStep = maxLen <= 8 ? 1 : maxLen <= 16 ? 2 : 3;
+  const tickStep = maxLen <= 8 ? 1 : maxLen <= 16 ? 3 : 4;
   for (let i = 0; i < maxLen; i += tickStep) {
     const x = xOf(i).toFixed(1);
-    gridSvg += `<text x="${x}" y="${H - 7}" text-anchor="middle" font-size="10" fill="rgba(200,220,240,0.65)" font-family="monospace">D${i}</text>`;
+    gridSvg += `<text x="${x}" y="${H - 5}" text-anchor="middle" font-size="11" fill="rgba(200,220,240,0.68)" font-family="monospace">D${i}</text>`;
   }
   if ((maxLen - 1) % tickStep !== 0) {
-    gridSvg += `<text x="${xOf(maxLen - 1).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="rgba(200,220,240,0.65)" font-family="monospace">D${maxLen - 1}</text>`;
+    gridSvg += `<text x="${xOf(maxLen - 1).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="11" fill="rgba(200,220,240,0.68)" font-family="monospace">D${maxLen - 1}</text>`;
   }
 
   let pathsSvg = "";
@@ -1952,7 +1966,6 @@ function renderGameOver() {
 
   const hero = document.getElementById("gameover-hero");
   const outcomeTag = document.getElementById("gameover-outcome-tag");
-  const heroAvatar = document.getElementById("gameover-hero-avatar");
   const gradeEl = document.getElementById("gameover-grade");
   const metaPills = document.getElementById("gameover-meta-pills");
   const statsEl = document.getElementById("gameover-stats");
@@ -1962,22 +1975,17 @@ function renderGameOver() {
     hero.classList.toggle("is-defeat", !won);
   }
   if (outcomeTag) {
-    if (won) outcomeTag.textContent = mode === "solo" ? "MISSION COMPLETE // SURVIVED" : "VICTORY // GRID DOMINATED";
-    else if (isAllElim) outcomeTag.textContent = "SYSTEM COLLAPSE // ALL ELIMINATED";
-    else outcomeTag.textContent = focusPlayer?.eliminated ? "BANKRUPT // ELIMINATED" : "DEFEAT // OUTPERFORMED";
-  }
-  if (heroAvatar && (winner || focusPlayer)) {
-    const av = (won ? winner : focusPlayer) || winner;
-    heroAvatar.src = personaAvatarUrl(av.avatar || av.persona);
-    heroAvatar.alt = av.name || "";
+    if (won) outcomeTag.textContent = mode === "solo" ? "MISSION COMPLETE" : "VICTORY";
+    else if (isAllElim) outcomeTag.textContent = "ALL ELIMINATED";
+    else outcomeTag.textContent = focusPlayer?.eliminated ? "BANKRUPT" : "DEFEAT";
   }
 
   document.getElementById("gameover-title").textContent =
-    winner && !winner.eliminated ? `優勝財團：${winner.name}` : "全員破產淘汰";
+    winner && !winner.eliminated ? `優勝：${winner.name}` : "全員破產淘汰";
   document.getElementById("gameover-subtitle").textContent =
     winner && !winner.eliminated
-      ? `歷經 ${currentState.round} 回合角逐，${winner.name} 以 $${winner.money} 稱霸 NEON GRID。`
-      : "所有財團皆因糧食危機破產，無人稱霸霓虹電網。";
+      ? `DAY ${currentState.round} 結算，以 $${winner.money} 稱霸電網`
+      : "所有財團皆因糧食危機破產";
 
   if (gradeEl) {
     gradeEl.textContent = computeCommanderGrade(focusPlayer, won, mode, maxRounds);
@@ -2040,27 +2048,31 @@ function renderGameOver() {
 
   const podium = document.getElementById("gameover-podium");
   podium.innerHTML = "";
-  const maxWealth = Math.max(1, ...st.map((i) => Number(i.money) || 0));
+  podium.style.setProperty("--podium-cols", String(Math.max(1, Math.min(4, st.length))));
+  podium.classList.toggle("is-solo", st.length <= 1);
   st.forEach((item) => {
-    const pct = Math.max(4, Math.round(((Number(item.money) || 0) / maxWealth) * 100));
     const isMe = mode !== "hotseat" && item.id === 0;
+    const statusText = item.eliminated
+      ? `D${item.eliminated_round}淘汰`
+      : isMe
+        ? "你"
+        : "存活";
+    const statusClass = item.eliminated
+      ? "is-out"
+      : isMe
+        ? "is-me-tag"
+        : "";
     const div = document.createElement("div");
-    div.className = `podium-item ${item.rank === 1 ? "rank-1" : ""} ${isMe ? "is-me" : ""} ${item.eliminated ? "is-eliminated" : ""}`;
+    div.className = `podium-card ${item.rank === 1 ? "is-rank1" : ""} ${isMe ? "is-me" : ""} ${item.eliminated ? "is-eliminated" : ""}`;
     div.innerHTML = `
-      <div class="podium-left">
-        <span class="podium-rank-badge mono-num">#${item.rank}</span>
-        ${renderAvatarImg(item.avatar || item.persona, item.name, "avatar-lg")}
-        <div class="podium-info">
-          <strong>${escapeHtmlText(item.name)}${isMe ? " <span class=\"muted-text\" style=\"font-size:0.75rem\">(你)</span>" : ""}</strong>
-          <div class="muted-text mono-num" style="font-size:0.78rem">
-            主科技 ${levelTierLabel(item.tech_level)} ｜ 專精 ${item.spec_total}/9 ｜ 建築 ${item.building_count} 座 ｜ ${
-      item.eliminated ? `第 ${item.eliminated_round} 回合淘汰` : "存活至終局"
-    }
-          </div>
-          <div class="podium-bar-track"><div class="podium-bar-fill" style="width:${pct}%"></div></div>
-        </div>
+      <div class="podium-card-top mono-num">
+        <span class="podium-rank-badge">#${item.rank}</span>
+        <span class="podium-status ${statusClass}">${escapeHtmlText(statusText)}</span>
       </div>
-      <div class="podium-right mono-num" style="font-size:1.05rem;font-weight:800;color:var(--gold)">$${item.money}</div>
+      ${renderAvatarImg(item.avatar || item.persona, item.name, "podium-card-avatar")}
+      <div class="podium-card-name">${escapeHtmlText(item.name)}</div>
+      <div class="podium-card-money mono-num">$${item.money}</div>
+      <div class="podium-card-meta mono-num">${levelTierLabel(item.tech_level)} · ${item.building_count}座</div>
     `;
     podium.appendChild(div);
   });
@@ -2471,6 +2483,10 @@ function playSettlementShowcase(settle, nextState) {
 }
 
 async function triggerEndTurnWithFlip() {
+  if (currentState && currentState.phase === "game_over") {
+    renderGameOver();
+    return;
+  }
   if (!currentState || currentState.active_player_id === null || currentState.phase !== "action" || isEndingTurn) {
     return;
   }
@@ -2544,7 +2560,7 @@ document.getElementById("btn-close-setup").addEventListener("click", () => {
 });
 
 btnResumeGame.addEventListener("click", async () => {
-  if (btnResumeGame.disabled || !currentState || currentState.phase === "idle" || isBootTransitioning) return;
+  if (btnResumeGame.disabled || !currentState || currentState.phase !== "action" || isBootTransitioning) return;
   playSfx("ui_click");
   setupModal.classList.add("hidden");
   startModal.classList.add("hidden");
