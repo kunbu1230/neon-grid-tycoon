@@ -84,6 +84,30 @@
   let noiseBuffer = null;
   let whiteNoiseBuffer = null;
 
+  // Kenney.nl CC0 1.0 curated SFX sample map (falls back to procedural synth recipes if not yet loaded)
+  const SFX_SAMPLE_FILES = {
+    ui_click: { url: "/assets/sfx/sfx_ui_click.mp3?v=1", gain: 0.48, rateJitter: 0.03 },
+    tab_switch: { url: "/assets/sfx/sfx_tab_switch.mp3?v=1", gain: 0.45, rateJitter: 0.025 },
+    tv_open: { url: "/assets/sfx/sfx_tv_open.mp3?v=1", gain: 0.56, rateJitter: 0.02 },
+    comp_open: { url: "/assets/sfx/sfx_comp_open.mp3?v=1", gain: 0.56, rateJitter: 0.02 },
+    diorama_open: { url: "/assets/sfx/sfx_diorama_open.mp3?v=1", gain: 0.58, rateJitter: 0.02 },
+    device_close: { url: "/assets/sfx/sfx_device_close.mp3?v=1", gain: 0.52, rateJitter: 0.02 },
+    deck_open: { url: "/assets/sfx/sfx_deck_open.mp3?v=1", gain: 0.62, rateJitter: 0.035 },
+    deck_close: { url: "/assets/sfx/sfx_deck_close.mp3?v=1", gain: 0.62, rateJitter: 0.035 },
+    calendar_flip: { url: "/assets/sfx/sfx_calendar_flip.mp3?v=1", gain: 0.64, rateJitter: 0.03 },
+    buy_card: { url: "/assets/sfx/sfx_buy_card.mp3?v=1", gain: 0.68, rateJitter: 0.03 },
+    refresh_shop: { url: "/assets/sfx/sfx_refresh_shop.mp3?v=1", gain: 0.62, rateJitter: 0.02 },
+    build: { url: "/assets/sfx/sfx_build.mp3?v=1", gain: 0.68, rateJitter: 0.03 },
+    upgrade: { url: "/assets/sfx/sfx_upgrade.mp3?v=1", gain: 0.70, rateJitter: 0.025 },
+    tech_up: { url: "/assets/sfx/sfx_tech_up.mp3?v=1", gain: 0.68, rateJitter: 0.015 },
+    play_counter: { url: "/assets/sfx/sfx_play_counter.mp3?v=1", gain: 0.72, rateJitter: 0.02 },
+    play_overclock: { url: "/assets/sfx/sfx_play_overclock.mp3?v=1", gain: 0.68, rateJitter: 0.02 },
+    error: { url: "/assets/sfx/sfx_error.mp3?v=1", gain: 0.58, rateJitter: 0.015 },
+  };
+  const sfxBuffers = Object.create(null);
+  const sfxPromises = Object.create(null);
+  let sfxPreloadStarted = false;
+
   let rainStarted = false;
   let rainState = { active: false, device: "room", mood: "ops" };
   let lastHoverAt = 0;
@@ -190,6 +214,7 @@
 
     noiseBuffer = createPinkNoiseBuffer(ctx, 4.0);
     whiteNoiseBuffer = createWhiteNoiseBuffer(ctx, 1.5);
+    preloadSfxSamples();
     return ctx;
   }
 
@@ -943,21 +968,79 @@
     },
   };
 
+  function loadSfxSample(name) {
+    const spec = SFX_SAMPLE_FILES[name];
+    if (!spec) return Promise.resolve(null);
+    if (sfxBuffers[name]) return Promise.resolve(sfxBuffers[name]);
+    if (sfxPromises[name]) return sfxPromises[name];
+    if (!ctx) return Promise.resolve(null);
+    sfxPromises[name] = fetch(spec.url, { cache: "force-cache" })
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf && ctx ? ctx.decodeAudioData(buf) : null))
+      .then((decoded) => {
+        sfxBuffers[name] = decoded || null;
+        return sfxBuffers[name];
+      })
+      .catch(() => {
+        delete sfxPromises[name];
+        return null;
+      });
+    return sfxPromises[name];
+  }
+
+  function preloadSfxSamples() {
+    if (sfxPreloadStarted || !ctx) return;
+    sfxPreloadStarted = true;
+    Object.keys(SFX_SAMPLE_FILES).forEach((name) => {
+      loadSfxSample(name);
+    });
+  }
+
+  function playSampleSfx(name) {
+    const spec = SFX_SAMPLE_FILES[name];
+    const buffer = sfxBuffers[name];
+    if (!spec || !buffer || !ctx || !sfxGain) return false;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const jit = spec.rateJitter || 0;
+      if (jit > 0) {
+        src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jit;
+      }
+      const g = ctx.createGain();
+      g.gain.value = spec.gain;
+      src.connect(g);
+      g.connect(sfxGain);
+      src.start();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function play(name) {
     if (settings.sfxMuted || settings.sfxVolume <= 0) return;
     const recipe = SFX_RECIPES[name];
-    if (!recipe) return;
+    const hasSample = Boolean(SFX_SAMPLE_FILES[name]);
+    if (!recipe && !hasSample) return;
     const c = ensureContext();
     if (!c) return;
+    const trigger = () => {
+      if (hasSample) {
+        if (playSampleSfx(name)) return;
+        loadSfxSample(name);
+      }
+      if (recipe) recipe();
+    };
     if (c.state === "suspended") {
       c.resume().then(() => {
         startRainBedIfNeeded();
         applyRainTargetGain();
-        recipe();
+        trigger();
       }).catch(() => {});
       return;
     }
-    recipe();
+    trigger();
   }
 
   function setContext(next) {

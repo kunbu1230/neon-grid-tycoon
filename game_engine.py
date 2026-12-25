@@ -88,6 +88,18 @@ class Player:
     shop_refreshes_this_round: int = 0
     shop_discount: int = 0
     last_round_summary: Dict[str, Any] = field(default_factory=dict)
+    stats: Dict[str, int] = field(
+        default_factory=lambda: {
+            "total_money_earned": 0,
+            "peak_money": STARTING_RESOURCES["money"],
+            "best_round_income": 0,
+            "counters_defended": 0,
+            "overclocks_used": 0,
+            "cards_bought": 0,
+            "blackouts": 0,
+        }
+    )
+    money_history: List[int] = field(default_factory=lambda: [STARTING_RESOURCES["money"]])
 
     def count_buildings(self, btype: str) -> int:
         return sum(1 for b in self.buildings if b["type"] == btype)
@@ -120,6 +132,8 @@ class Player:
             "shop_refreshes_this_round": self.shop_refreshes_this_round,
             "shop_discount": self.shop_discount,
             "last_round_summary": copy.deepcopy(self.last_round_summary),
+            "stats": dict(self.stats),
+            "money_history": list(self.money_history),
         }
 
 
@@ -1390,6 +1404,24 @@ class GameEngine:
             p.power = max(0, s["final_power"])
             p.last_round_summary = s
 
+            gross = max(
+                0,
+                int(s.get("factory_money_out", 0))
+                + int(s.get("arbitrage_money", 0))
+                + int(s.get("food_arbitrage_money", 0)),
+            )
+            p.stats["total_money_earned"] += gross
+            p.stats["peak_money"] = max(p.stats["peak_money"], p.money)
+            p.stats["best_round_income"] = max(p.stats["best_round_income"], int(s.get("money_delta", 0)))
+            if p.counter_played and s.get("event_impact", {}).get("mitigation_pct", 0) > 0:
+                p.stats["counters_defended"] += 1
+            if p.overclock_card is not None:
+                p.stats["overclocks_used"] += 1
+            p.stats["cards_bought"] += int(p.shop_buys_this_round)
+            if s.get("blackout"):
+                p.stats["blackouts"] += 1
+            p.money_history.append(p.money)
+
             p.tech_upgraded_this_round = False
             p.counter_played = None
             p.overclock_card = None
@@ -1481,6 +1513,8 @@ class GameEngine:
                     "building_count": len(p.buildings),
                     "eliminated": p.eliminated,
                     "eliminated_round": p.eliminated_round,
+                    "stats": dict(p.stats),
+                    "money_history": list(p.money_history),
                 }
             )
         return result

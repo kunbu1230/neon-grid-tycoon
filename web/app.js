@@ -1844,34 +1844,223 @@ function renderLogs() {
   });
 }
 
+function escapeHtmlText(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderGameOverChart(standings) {
+  const chartEl = document.getElementById("gameover-chart");
+  const legendEl = document.getElementById("gameover-chart-legend");
+  const wrapEl = document.getElementById("gameover-chart-wrap");
+  if (!chartEl || !legendEl || !wrapEl) return;
+
+  const seriesList = (standings || []).filter((item) => Array.isArray(item.money_history) && item.money_history.length > 0);
+  if (!seriesList.length) {
+    wrapEl.classList.add("hidden");
+    return;
+  }
+  wrapEl.classList.remove("hidden");
+
+  const palette = ["#f5b700", "#00f0ff", "#ff5c93", "#7dff8a", "#b388ff", "#ff9f43"];
+  const maxLen = Math.max(2, ...seriesList.map((s) => s.money_history.length));
+  const allVals = seriesList.flatMap((s) => s.money_history.map((v) => Number(v) || 0));
+  const maxVal = Math.max(20, ...allVals);
+  const yMax = Math.ceil(maxVal / 10) * 10;
+
+  const W = 720;
+  const H = 165;
+  const padL = 46;
+  const padR = 16;
+  const padT = 14;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const xOf = (idx) => (maxLen <= 1 ? padL : padL + (idx / (maxLen - 1)) * plotW);
+  const yOf = (val) => padT + plotH - (Math.max(0, val) / yMax) * plotH;
+
+  let gridSvg = "";
+  const ySteps = 4;
+  for (let i = 0; i <= ySteps; i++) {
+    const val = Math.round((yMax * i) / ySteps);
+    const y = yOf(val).toFixed(1);
+    gridSvg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3,4"/>`;
+    gridSvg += `<text x="${padL - 7}" y="${Number(y) + 4}" text-anchor="end" font-size="10" fill="rgba(200,220,240,0.65)" font-family="monospace">$${val}</text>`;
+  }
+  const tickStep = maxLen <= 8 ? 1 : maxLen <= 16 ? 2 : 3;
+  for (let i = 0; i < maxLen; i += tickStep) {
+    const x = xOf(i).toFixed(1);
+    gridSvg += `<text x="${x}" y="${H - 7}" text-anchor="middle" font-size="10" fill="rgba(200,220,240,0.65)" font-family="monospace">D${i}</text>`;
+  }
+  if ((maxLen - 1) % tickStep !== 0) {
+    gridSvg += `<text x="${xOf(maxLen - 1).toFixed(1)}" y="${H - 7}" text-anchor="middle" font-size="10" fill="rgba(200,220,240,0.65)" font-family="monospace">D${maxLen - 1}</text>`;
+  }
+
+  let pathsSvg = "";
+  let legendHtml = "";
+  seriesList.forEach((item, idx) => {
+    const color = palette[idx % palette.length];
+    const pts = item.money_history.map((v, i) => [xOf(i), yOf(Number(v) || 0)]);
+    const d =
+      pts.length === 1
+        ? `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)} L ${(pts[0][0] + 2).toFixed(1)} ${pts[0][1].toFixed(1)}`
+        : pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+    const strokeW = item.rank === 1 ? 2.8 : 1.9;
+    const opacity = item.eliminated ? 0.55 : 0.92;
+    pathsSvg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round" opacity="${opacity}"/>`;
+    const last = pts[pts.length - 1];
+    pathsSvg += `<circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="${item.rank === 1 ? 3.8 : 2.8}" fill="${color}" opacity="${opacity}"/>`;
+    legendHtml += `<span class="gameover-legend-item"><i class="gameover-legend-dot" style="background:${color}"></i>${escapeHtmlText(item.name)}</span>`;
+  });
+
+  chartEl.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="資金成長曲線">${gridSvg}${pathsSvg}</svg>`;
+  legendEl.innerHTML = legendHtml;
+}
+
+function computeCommanderGrade(target, won, mode, maxRounds) {
+  if (!target || target.eliminated) return "F";
+  if (mode === "solo") {
+    if (target.money >= 260) return "S";
+    if (target.money >= 160) return "A";
+    if (target.money >= 90) return "B";
+    return "C";
+  }
+  if (won) {
+    if (target.money >= 220 || target.tech_level >= 4) return "S";
+    return "A";
+  }
+  if (target.rank === 2) return "B";
+  return target.eliminated_round && target.eliminated_round < maxRounds ? "F" : "C";
+}
+
 function renderGameOver() {
-  const st = currentState.standings;
+  const st = currentState.standings || [];
   const winner = st[0];
+  const mode = currentState.mode || "vs_ai";
+  const maxRounds = currentState.config?.max_rounds || 15;
+  const isAllElim = !winner || winner.eliminated;
+  const won = Boolean(winner && !winner.eliminated && (mode === "hotseat" || winner.id === 0));
+
+  const focusPlayer =
+    mode === "hotseat"
+      ? winner
+      : st.find((item) => item.id === 0) || winner;
+
+  const hero = document.getElementById("gameover-hero");
+  const outcomeTag = document.getElementById("gameover-outcome-tag");
+  const heroAvatar = document.getElementById("gameover-hero-avatar");
+  const gradeEl = document.getElementById("gameover-grade");
+  const metaPills = document.getElementById("gameover-meta-pills");
+  const statsEl = document.getElementById("gameover-stats");
+
+  if (hero) {
+    hero.classList.toggle("is-victory", won);
+    hero.classList.toggle("is-defeat", !won);
+  }
+  if (outcomeTag) {
+    if (won) outcomeTag.textContent = mode === "solo" ? "MISSION COMPLETE // SURVIVED" : "VICTORY // GRID DOMINATED";
+    else if (isAllElim) outcomeTag.textContent = "SYSTEM COLLAPSE // ALL ELIMINATED";
+    else outcomeTag.textContent = focusPlayer?.eliminated ? "BANKRUPT // ELIMINATED" : "DEFEAT // OUTPERFORMED";
+  }
+  if (heroAvatar && (winner || focusPlayer)) {
+    const av = (won ? winner : focusPlayer) || winner;
+    heroAvatar.src = personaAvatarUrl(av.avatar || av.persona);
+    heroAvatar.alt = av.name || "";
+  }
+
   document.getElementById("gameover-title").textContent =
-    winner && !winner.eliminated ? `🏆 優勝財團：${winner.name}！` : "💀 全員破產淘汰";
+    winner && !winner.eliminated ? `優勝財團：${winner.name}` : "全員破產淘汰";
   document.getElementById("gameover-subtitle").textContent =
     winner && !winner.eliminated
-      ? `經過 ${currentState.round} 回合的能源與資本角逐，${winner.name} 以 ${winner.money} 金錢稱霸 NEON GRID！`
+      ? `歷經 ${currentState.round} 回合角逐，${winner.name} 以 $${winner.money} 稱霸 NEON GRID。`
       : "所有財團皆因糧食危機破產，無人稱霸霓虹電網。";
+
+  if (gradeEl) {
+    gradeEl.textContent = computeCommanderGrade(focusPlayer, won, mode, maxRounds);
+  }
+  if (metaPills) {
+    const modeLabel = mode === "solo" ? "單人挑戰" : mode === "hotseat" ? "本機對戰" : "人機對戰";
+    const diffLabel = currentState.difficulty_meta?.title || "市場競爭";
+    const pills = [
+      `${modeLabel} · ${diffLabel}`,
+      `結算回合：DAY ${currentState.round}/${maxRounds}`,
+    ];
+    if (focusPlayer) {
+      pills.push(`主科技：${levelTierLabel(focusPlayer.tech_level)}`);
+      pills.push(`建築：${focusPlayer.building_count} 座`);
+    }
+    metaPills.innerHTML = pills.map((t) => `<span class="gameover-meta-pill">${escapeHtmlText(t)}</span>`).join("");
+  }
+
+  if (statsEl && focusPlayer) {
+    const ps = focusPlayer.stats || {};
+    const kpis = [
+      {
+        label: "累計產出資金",
+        val: `$${Number(ps.total_money_earned || 0)}`,
+        sub: `峰值持有 $${Number(ps.peak_money || focusPlayer.money || 0)}`,
+        gold: true,
+      },
+      {
+        label: "單回最高淨賺",
+        val: `${Number(ps.best_round_income || 0) >= 0 ? "+" : ""}$${Number(ps.best_round_income || 0)}`,
+        sub: `購買卡牌 ${Number(ps.cards_bought || 0)} 張`,
+        gold: false,
+      },
+      {
+        label: "成功防禦災變",
+        val: `${Number(ps.counters_defended || 0)} 次`,
+        sub: focusPlayer.eliminated ? `第 ${focusPlayer.eliminated_round} 回合淘汰` : "成功存活至終局",
+        gold: false,
+      },
+      {
+        label: "啟動超頻次數",
+        val: `${Number(ps.overclocks_used || 0)} 次`,
+        sub: Number(ps.blackouts || 0) > 0 ? `跳電停工 ${ps.blackouts} 次` : "零跳電紀錄",
+        gold: false,
+      },
+    ];
+    statsEl.innerHTML = kpis
+      .map(
+        (k) => `
+      <div class="gameover-kpi ${k.gold ? "is-gold" : ""}">
+        <div class="gameover-kpi-label">${escapeHtmlText(k.label)}</div>
+        <div class="gameover-kpi-val mono-num">${escapeHtmlText(k.val)}</div>
+        <div class="gameover-kpi-sub mono-num">${escapeHtmlText(k.sub)}</div>
+      </div>`
+      )
+      .join("");
+  }
+
+  renderGameOverChart(st);
 
   const podium = document.getElementById("gameover-podium");
   podium.innerHTML = "";
+  const maxWealth = Math.max(1, ...st.map((i) => Number(i.money) || 0));
   st.forEach((item) => {
+    const pct = Math.max(4, Math.round(((Number(item.money) || 0) / maxWealth) * 100));
+    const isMe = mode !== "hotseat" && item.id === 0;
     const div = document.createElement("div");
-    div.className = `podium-item ${item.rank === 1 ? "rank-1" : ""}`;
+    div.className = `podium-item ${item.rank === 1 ? "rank-1" : ""} ${isMe ? "is-me" : ""} ${item.eliminated ? "is-eliminated" : ""}`;
     div.innerHTML = `
       <div class="podium-left">
+        <span class="podium-rank-badge mono-num">#${item.rank}</span>
         ${renderAvatarImg(item.avatar || item.persona, item.name, "avatar-lg")}
-        <div>
-          <strong>第 ${item.rank} 名：${item.name}</strong>
-          <div class="muted-text mono-num" style="font-size:0.8rem">
-            主科技 ${levelTierLabel(item.tech_level)} ｜ 專精總階 ${item.spec_total}/9 ｜ 建築 ${item.building_count} 座 ｜ ${
+        <div class="podium-info">
+          <strong>${escapeHtmlText(item.name)}${isMe ? " <span class=\"muted-text\" style=\"font-size:0.75rem\">(你)</span>" : ""}</strong>
+          <div class="muted-text mono-num" style="font-size:0.78rem">
+            主科技 ${levelTierLabel(item.tech_level)} ｜ 專精 ${item.spec_total}/9 ｜ 建築 ${item.building_count} 座 ｜ ${
       item.eliminated ? `第 ${item.eliminated_round} 回合淘汰` : "存活至終局"
     }
           </div>
+          <div class="podium-bar-track"><div class="podium-bar-fill" style="width:${pct}%"></div></div>
         </div>
       </div>
-      <div class="mono-num" style="font-size:1.05rem;font-weight:800;color:var(--gold)">💰 ${item.money} 金錢</div>
+      <div class="podium-right mono-num" style="font-size:1.05rem;font-weight:800;color:var(--gold)">$${item.money}</div>
     `;
     podium.appendChild(div);
   });

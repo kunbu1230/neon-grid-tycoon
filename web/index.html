@@ -941,15 +941,48 @@
 
   <!-- 遊戲結束結算彈窗 -->
   <div class="modal-backdrop hidden" id="gameover-modal">
-    <div class="modal-card modal-wide">
-      <div class="modal-header">
-        <h2 id="gameover-title">🏆 最終財團結算</h2>
+    <div class="modal-card modal-wide gameover-card" role="dialog" aria-modal="true" aria-label="最終財團結算">
+      <div class="gameover-hero" id="gameover-hero">
+        <div class="gameover-hero-main">
+          <div class="gameover-kicker mono-num">NEON-OS // FINAL MISSION DEBRIEF</div>
+          <div class="gameover-badge-row">
+            <span class="gameover-outcome-tag mono-num" id="gameover-outcome-tag">GRID SETTLED</span>
+          </div>
+          <div class="gameover-hero-identity">
+            <img id="gameover-hero-avatar" class="pixel-art avatar-frame avatar-lg gameover-hero-avatar" src="/assets/chars/human.jpg" alt="" />
+            <div class="gameover-hero-text">
+              <h2 id="gameover-title">最終財團結算</h2>
+              <p id="gameover-subtitle" class="modal-desc gameover-subtitle"></p>
+            </div>
+          </div>
+          <div class="gameover-meta-pills mono-num" id="gameover-meta-pills"></div>
+        </div>
+        <div class="gameover-grade-box" aria-label="指揮官評級">
+          <div class="gameover-grade-label mono-num">RATING</div>
+          <div class="gameover-grade mono-num" id="gameover-grade">A</div>
+        </div>
       </div>
-      <p id="gameover-subtitle" class="modal-desc"></p>
-      <div id="gameover-podium" class="podium-list"></div>
-      <div class="modal-footer">
+
+      <div class="gameover-stats" id="gameover-stats"></div>
+
+      <div class="gameover-chart-wrap" id="gameover-chart-wrap">
+        <div class="gameover-section-head">
+          <span class="gameover-section-title">📈 資金成長曲線</span>
+          <div class="gameover-chart-legend" id="gameover-chart-legend"></div>
+        </div>
+        <div class="gameover-chart" id="gameover-chart"></div>
+      </div>
+
+      <div class="gameover-podium-wrap">
+        <div class="gameover-section-head">
+          <span class="gameover-section-title">🏆 最終財團排名</span>
+        </div>
+        <div id="gameover-podium" class="podium-list"></div>
+      </div>
+
+      <div class="modal-footer gameover-footer">
         <button type="button" class="btn btn-ghost" id="btn-gameover-review">檢視場上紀錄</button>
-        <button type="button" class="btn btn-cyan btn-lg" id="btn-play-again">🔄 再開一局</button>
+        <button type="button" class="btn btn-cyan btn-lg" id="btn-play-again">再開一局</button>
       </div>
     </div>
   </div>

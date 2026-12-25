@@ -1,0 +1,12 @@
+NEON GRID SFX Credits
+=====================
+Short UI, sci-fi, card/chip, and mechanical impact sound effects
+(web/assets/sfx/sfx_*.mp3) are curated and normalized from Kenney.nl:
+
+- Interface Sounds (https://kenney.nl/assets/interface-sounds)
+- Sci-Fi Sounds    (https://kenney.nl/assets/sci-fi-sounds)
+- Casino Audio     (https://kenney.nl/assets/casino-audio)
+- Impact Sounds    (https://kenney.nl/assets/impact-sounds)
+
+License: Creative Commons Zero (CC0 1.0 Universal) — Public Domain.
+Free for personal and commercial use with no attribution required.
