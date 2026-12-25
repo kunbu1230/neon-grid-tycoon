@@ -3635,8 +3635,8 @@ function initTitleAtmosphere() {
       const h = window.innerHeight || 1;
       const nx = e.clientX / w - 0.5;
       const ny = e.clientY / h - 0.5;
-      targetPx = -nx * 18;
-      targetPy = -ny * 10;
+      targetPx = -nx * 10;
+      targetPy = -ny * 6;
     });
     startModal.addEventListener("pointerleave", () => {
       targetPx = 0;
@@ -3657,7 +3657,7 @@ function initTitleAtmosphere() {
     if (layer && !reduceMotion) {
       curPx += (targetPx - curPx) * 0.08;
       curPy += (targetPy - curPy) * 0.08;
-      layer.style.transform = `translate3d(${curPx.toFixed(2)}px, ${curPy.toFixed(2)}px, 0) scale(1.035)`;
+      layer.style.transform = `translate3d(${curPx.toFixed(2)}px, ${curPy.toFixed(2)}px, 0) scale(1.012)`;
     }
 
     ctx.clearRect(0, 0, W, H);

@@ -582,47 +582,49 @@
 
   <!-- 全螢幕遊戲封面標題畫面 -->
   <div class="title-screen" id="start-modal">
-    <div class="title-scene-layer" id="title-scene-layer" aria-hidden="true">
-      <img src="/assets/cover.jpg?v=2" class="pixel-art title-bg-img" alt="NEON GRID 遊戲封面" />
-      <canvas id="title-fx-canvas" class="title-fx-canvas pixel-art"></canvas>
-    </div>
-    <div class="title-vignette" aria-hidden="true"></div>
-    <div class="title-scanlines" aria-hidden="true"></div>
-
-    <div class="title-stage">
-      <div class="title-hero">
-        <div class="title-kicker mono-num">NEON-OS // v7.0</div>
-        <div class="title-logo-wrap">
-          <div class="title-logo-bar title-logo-bar-top" aria-hidden="true"></div>
-          <h1 class="title-logo">NEON GRID</h1>
-          <div class="title-logo-bar title-logo-bar-bot" aria-hidden="true"></div>
-        </div>
-        <div class="title-subtitle">超頻大亨 <span class="title-slash">//</span> OVERCLOCK TYCOON</div>
-
-        <nav class="title-menu-list" aria-label="主選單">
-          <button type="button" class="title-menu-item" id="btn-open-setup">
-            <span class="title-menu-cursor" aria-hidden="true">▸</span>
-            <span class="title-menu-label">開始遊戲</span>
-            <span class="title-menu-sub mono-num">PLAY</span>
-          </button>
-          <button type="button" class="title-menu-item hidden" id="btn-resume-game">
-            <span class="title-menu-cursor" aria-hidden="true">▸</span>
-            <span class="title-menu-label">返回對局</span>
-            <span class="title-menu-sub mono-num">CONTINUE</span>
-          </button>
-          <button type="button" class="title-menu-item" id="btn-start-rules">
-            <span class="title-menu-cursor" aria-hidden="true">▸</span>
-            <span class="title-menu-label">規則說明</span>
-            <span class="title-menu-sub mono-num">RULES</span>
-          </button>
-          <button type="button" class="title-menu-item" id="btn-start-settings">
-            <span class="title-menu-cursor" aria-hidden="true">▸</span>
-            <span class="title-menu-label">系統設定</span>
-            <span class="title-menu-sub mono-num">SETTINGS</span>
-          </button>
-        </nav>
+    <div class="title-canvas-16x9">
+      <div class="title-scene-layer" id="title-scene-layer" aria-hidden="true">
+        <img src="/assets/cover.jpg?v=2" class="pixel-art title-bg-img" alt="NEON GRID 遊戲封面" />
+        <canvas id="title-fx-canvas" class="title-fx-canvas pixel-art"></canvas>
       </div>
-      <div class="title-foot-note mono-num">CYBERPUNK RESOURCE STRATEGY // 15 ROUNDS</div>
+      <div class="title-vignette" aria-hidden="true"></div>
+      <div class="title-scanlines" aria-hidden="true"></div>
+
+      <div class="title-stage">
+        <div class="title-hero">
+          <div class="title-kicker mono-num">NEON-OS // v7.0</div>
+          <div class="title-logo-wrap">
+            <div class="title-logo-bar title-logo-bar-top" aria-hidden="true"></div>
+            <h1 class="title-logo">NEON GRID</h1>
+            <div class="title-logo-bar title-logo-bar-bot" aria-hidden="true"></div>
+          </div>
+          <div class="title-subtitle">超頻大亨 <span class="title-slash">//</span> OVERCLOCK TYCOON</div>
+
+          <nav class="title-menu-list" aria-label="主選單">
+            <button type="button" class="title-menu-item" id="btn-open-setup">
+              <span class="title-menu-cursor" aria-hidden="true">▸</span>
+              <span class="title-menu-label">開始遊戲</span>
+              <span class="title-menu-sub mono-num">PLAY</span>
+            </button>
+            <button type="button" class="title-menu-item hidden" id="btn-resume-game">
+              <span class="title-menu-cursor" aria-hidden="true">▸</span>
+              <span class="title-menu-label">返回對局</span>
+              <span class="title-menu-sub mono-num">CONTINUE</span>
+            </button>
+            <button type="button" class="title-menu-item" id="btn-start-rules">
+              <span class="title-menu-cursor" aria-hidden="true">▸</span>
+              <span class="title-menu-label">規則說明</span>
+              <span class="title-menu-sub mono-num">RULES</span>
+            </button>
+            <button type="button" class="title-menu-item" id="btn-start-settings">
+              <span class="title-menu-cursor" aria-hidden="true">▸</span>
+              <span class="title-menu-label">系統設定</span>
+              <span class="title-menu-sub mono-num">SETTINGS</span>
+            </button>
+          </nav>
+        </div>
+        <div class="title-foot-note mono-num">CYBERPUNK RESOURCE STRATEGY // 15 ROUNDS</div>
+      </div>
     </div>
   </div>
 
