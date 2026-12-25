@@ -3593,72 +3593,43 @@ function initTitleAtmosphere() {
   const reduceMotion =
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 馬尾分離資產（1344x756 座標 rx=1178, ry=276, rw=64, rh=94 -> 精準 1/2 整數對齊）
-  const PT_SRC_W = 64;
-  const PT_SRC_H = 94;
-  const PT_X = 589;
-  const PT_Y = 138;
-  const PT_W = 32;
-  const PT_H = 47;
-
-  const ptBgImg = new Image();
-  const ptSpriteImg = new Image();
-  let ptBgReady = false;
-  let ptSpReady = false;
-  ptBgImg.onload = () => {
-    ptBgReady = true;
-  };
-  ptSpriteImg.onload = () => {
-    ptSpReady = true;
-  };
-  ptBgImg.src = "/assets/cover_ponytail_bg.png?v=1";
-  ptSpriteImg.src = "/assets/cover_ponytail_sprite.png?v=1";
-
-  // 三層高空陣風像素雨絲（順應原圖左上往右下 `\` 風向）
-  const drops = Array.from({ length: 76 }, (_, i) => {
-    const tier = i % 3; // 0: 遠景細雨, 1: 中景, 2: 近景亮雨
+  // 三層斜落細雨絲（順應原圖左上往右下 `\` 風向；右側遮雨棚與主角區域自動壓低透明度）
+  const drops = Array.from({ length: 72 }, (_, i) => {
+    const tier = i % 3; // 0: 遠景細雨, 1: 中景, 2: 近景微亮雨
     return {
       x: Math.random() * (W + 120) - 60,
       y: Math.random() * H,
       len: tier === 2 ? 12 + Math.random() * 8 : tier === 1 ? 7 + Math.random() * 5 : 4 + Math.random() * 4,
-      speed: tier === 2 ? 235 + Math.random() * 75 : tier === 1 ? 155 + Math.random() * 50 : 95 + Math.random() * 35,
+      speed: tier === 2 ? 225 + Math.random() * 70 : tier === 1 ? 150 + Math.random() * 45 : 95 + Math.random() * 35,
       tier,
     };
   });
 
-  // 高空陣風霓虹雨霧絲（橫向斜掠過夜空與欄杆上方）
-  const mists = Array.from({ length: 10 }, (_, i) => ({
-    x: Math.random() * W,
-    y: 44 + ((i * 29) % 210),
-    w: 58 + Math.random() * 64,
-    speed: 38 + Math.random() * 34,
-    alpha: 0.032 + Math.random() * 0.03,
+  // 高空陣風微霧絲（嚴格限定在左側與中景開闊夜空，兩端平滑淡入淡出）
+  const mists = Array.from({ length: 8 }, (_, i) => ({
+    x: -40 + Math.random() * 380,
+    y: 42 + ((i * 23) % 180),
+    w: 54 + Math.random() * 56,
+    speed: 32 + Math.random() * 28,
+    alpha: 0.028 + Math.random() * 0.024,
     tint: i % 3 === 0 ? "180, 140, 255" : "120, 224, 255",
   }));
 
-  // 露台欄杆與地板積水處偶發像素水花
-  const splashes = Array.from({ length: 16 }, () => ({
-    x: 56 + Math.floor(Math.random() * 330),
-    y: 228 + Math.floor(Math.random() * 130),
+  // 露台積水微細水花（嚴格限定在左中濕潤露台地板與欄杆範圍，不會濺到沙發或主角）
+  const splashes = Array.from({ length: 14 }, () => ({
+    x: 45 + Math.floor(Math.random() * 280),
+    y: 230 + Math.floor(Math.random() * 134),
     life: Math.random() * 1.1,
-    rate: 0.9 + Math.random() * 0.8,
+    rate: 0.85 + Math.random() * 0.75,
   }));
 
-  // 遠景天際線順滑飛車尾燈（dt 驅動，每秒 26~52px 連貫巡航）
+  // 遠景天際線微光飛車（嚴格限定在左側開闊夜空與中左遠方天際線，兩端淡入淡出，絕不穿過右側建築或主角）
+  const CAR_MIN_X = 18;
+  const CAR_MAX_X = 305;
   const cars = [
-    { x: 294, y: 156, speed: 38, dir: 1, color: "rgba(110, 240, 255, 0.85)", trail: "rgba(0, 200, 235, 0.34)" },
-    { x: 490, y: 176, speed: 28, dir: -1, color: "rgba(255, 118, 186, 0.84)", trail: "rgba(255, 70, 155, 0.3)" },
-    { x: 372, y: 196, speed: 50, dir: 1, color: "rgba(140, 248, 255, 0.8)", trail: "rgba(0, 190, 225, 0.28)" },
-    { x: 602, y: 142, speed: 32, dir: -1, color: "rgba(255, 198, 110, 0.8)", trail: "rgba(255, 150, 70, 0.26)" },
-  ];
-
-  // 遠景建築警示燈與霓虹招牌微弱呼吸閃點
-  const beacons = [
-    { x: 455, y: 97, phase: 0.2, color: "255, 92, 132" },
-    { x: 517, y: 81, phase: 1.9, color: "255, 92, 132" },
-    { x: 612, y: 104, phase: 3.4, color: "255, 92, 132" },
-    { x: 358, y: 157, phase: 2.3, color: "92, 242, 255" },
-    { x: 417, y: 144, phase: 4.1, color: "255, 110, 205" },
+    { x: 64, y: 152, speed: 34, dir: 1, r: 110, g: 240, b: 255 },
+    { x: 242, y: 170, speed: 26, dir: -1, r: 255, g: 122, b: 190 },
+    { x: 148, y: 186, speed: 42, dir: 1, r: 150, g: 245, b: 255 },
   ];
 
   // 滑鼠平滑微視差（全幀率指數平滑）
@@ -3684,7 +3655,6 @@ function initTitleAtmosphere() {
 
   let prevTs = 0;
   let elapsed = 0;
-  let hairWind = 0.18;
 
   function drawFrame(ts) {
     if (!reduceMotion) {
@@ -3697,23 +3667,18 @@ function initTitleAtmosphere() {
     if (document.hidden || startModal.classList.contains("hidden")) return;
     elapsed += dt;
 
-    // 1. 高空陣風波形（每 ~6.2 秒吹起一陣 2.4 秒高空強風）
-    const baseBreeze = 0.24 + 0.12 * Math.sin(elapsed * 0.85) + 0.06 * Math.sin(elapsed * 2.1 + 1.1);
-    const gustCycle = elapsed % 6.2;
+    // 微幅自然陣風節奏（僅驅動雨絲斜率與開闊夜空微霧速度）
+    const baseBreeze = 0.24 + 0.1 * Math.sin(elapsed * 0.75) + 0.05 * Math.sin(elapsed * 1.9 + 1.0);
+    const gustCycle = elapsed % 6.8;
     let gustEnv = 0;
-    if (gustCycle > 2.2 && gustCycle < 4.7) {
-      const p = (gustCycle - 2.2) / 2.5;
+    if (gustCycle > 2.4 && gustCycle < 5.0) {
+      const p = (gustCycle - 2.4) / 2.6;
       gustEnv = Math.sin(p * Math.PI);
-      gustEnv = gustEnv * gustEnv * 0.68;
+      gustEnv = gustEnv * gustEnv * 0.55;
     }
-    const wind = reduceMotion ? 0.2 : Math.max(0.12, Math.min(1.0, baseBreeze + gustEnv));
+    const wind = reduceMotion ? 0.2 : Math.max(0.14, Math.min(0.9, baseBreeze + gustEnv));
 
-    // 馬尾帶輕微物理延遲與微顫，看起來更有彈性重量
-    const hairTarget = wind + (reduceMotion ? 0 : Math.sin(elapsed * 7.8) * 0.06 * wind + Math.sin(elapsed * 13.2) * 0.03 * gustEnv);
-    const hairEase = 1 - Math.exp(-dt * 5.2);
-    hairWind += (hairTarget - hairWind) * hairEase;
-
-    // 2. 全幀率絲滑微視差（移除 30fps 鎖幀）
+    // 全幀率絲滑微視差（無 30fps 鎖幀）
     if (layer && !reduceMotion) {
       const k = 1 - Math.exp(-dt * 9.0);
       curPx += (targetPx - curPx) * k;
@@ -3723,43 +3688,43 @@ function initTitleAtmosphere() {
 
     ctx.clearRect(0, 0, W, H);
 
-    // 3. 遠景建築警示燈與霓虹呼吸點
-    for (let i = 0; i < beacons.length; i++) {
-      const b = beacons[i];
-      const pulse = 0.22 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 2.2 + b.phase));
-      ctx.fillStyle = `rgba(${b.color}, ${pulse.toFixed(2)})`;
-      ctx.fillRect(b.x, b.y, 2, 2);
-    }
-
-    // 4. 遠景天際線飛車尾燈（連續亞像素平滑移動）
+    // 1. 遠景開闊夜空飛車（限定 x: [18, 305]，於兩端平滑淡入淡出呈現遮擋感）
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
       if (!reduceMotion) {
         c.x += c.speed * c.dir * dt;
-        if (c.dir > 0 && c.x > W + 12) c.x = 244;
-        if (c.dir < 0 && c.x < 244) c.x = W + 12;
+        if (c.dir > 0 && c.x > CAR_MAX_X) c.x = CAR_MIN_X;
+        if (c.dir < 0 && c.x < CAR_MIN_X) c.x = CAR_MAX_X;
       }
-      ctx.fillStyle = c.trail;
-      ctx.fillRect(c.dir > 0 ? c.x - 8 : c.x + 3, c.y, 7, 1);
-      ctx.fillStyle = c.color;
-      ctx.fillRect(c.x, c.y, 3, 1);
+      let fade = 1;
+      if (c.x < CAR_MIN_X + 30) fade = Math.max(0, (c.x - CAR_MIN_X) / 30);
+      else if (c.x > CAR_MAX_X - 33) fade = Math.max(0, (CAR_MAX_X - c.x) / 33);
+      if (fade <= 0.02) continue;
+
+      const trailX = c.dir > 0 ? c.x - 8 : c.x + 3;
+      ctx.fillStyle = `rgba(${c.r}, ${c.g}, ${c.b}, ${(0.28 * fade).toFixed(3)})`;
+      ctx.fillRect(trailX, c.y, 7, 1);
+      ctx.fillStyle = `rgba(${c.r}, ${c.g}, ${c.b}, ${(0.78 * fade).toFixed(3)})`;
+      ctx.fillRect(c.x, c.y, 2, 1);
     }
 
-    // 5. 高空陣風霓虹雨霧絲（帶出風壓速度感）
-    const mistMult = 0.55 + wind * 1.45;
+    // 2. 左中開闊夜空微霧絲（右緣 x > 340 平滑淡出，不壓過角色臉部與前景）
+    const mistMult = 0.55 + wind * 1.25;
     for (let i = 0; i < mists.length; i++) {
       const m = mists[i];
       if (!reduceMotion) {
         m.x += m.speed * mistMult * dt;
-        m.y += m.speed * 0.14 * dt;
-        if (m.x > W + 40) {
-          m.x = -m.w - 20;
-          m.y = 40 + ((i * 29) % 210);
+        m.y += m.speed * 0.12 * dt;
+        if (m.x > 420) {
+          m.x = -m.w - 18;
+          m.y = 42 + ((i * 23) % 180);
         }
-        if (m.y > 268) m.y = 44;
+        if (m.y > 232) m.y = 42;
       }
-      const alpha = m.alpha * (0.45 + wind * 0.95);
-      const grad = ctx.createLinearGradient(m.x, m.y, m.x + m.w, m.y + 4);
+      const rightFade = m.x > 300 ? Math.max(0, (420 - m.x) / 120) : 1;
+      const alpha = m.alpha * (0.5 + wind * 0.85) * rightFade;
+      if (alpha <= 0.002) continue;
+      const grad = ctx.createLinearGradient(m.x, m.y, m.x + m.w, m.y + 3);
       grad.addColorStop(0, `rgba(${m.tint}, 0)`);
       grad.addColorStop(0.5, `rgba(${m.tint}, ${alpha.toFixed(3)})`);
       grad.addColorStop(1, `rgba(${m.tint}, 0)`);
@@ -3767,35 +3732,9 @@ function initTitleAtmosphere() {
       ctx.fillRect(m.x, m.y, m.w, 2);
     }
 
-    // 6. 主角低馬尾與碎髮真實像素級隨風飄動
-    if (ptBgReady && ptSpReady) {
-      // 先覆蓋原靜態馬尾的乾淨背景補底
-      ctx.drawImage(ptBgImg, PT_X, PT_Y, PT_W, PT_H);
-
-      // 以每 2px 原畫高度（1px 畫布高）分條做二次曲線偏移：髮根鎖死 0px，髮梢隨陣風右飄微揚
-      for (let sy = 0; sy < PT_SRC_H; sy += 2) {
-        const t = Math.max(0, Math.min(1, (sy - 14) / 70));
-        const sway = t * t * hairWind;
-        const dx = Math.round(sway * 3.4);
-        const dy = Math.round(-sway * 1.3);
-        const destY = PT_Y + Math.floor(sy / 2) + dy;
-        ctx.drawImage(ptSpriteImg, 0, sy, PT_SRC_W, 2, PT_X + dx, destY, PT_W, 1);
-      }
-    }
-
-    // 額前左側碎髮微顫（克制 1px 細絲，隨強陣風輕揚）
-    if (!reduceMotion && hairWind > 0.34) {
-      const tipShift = hairWind > 0.68 ? 2 : 1;
-      ctx.fillStyle = "rgba(88, 178, 210, 0.58)";
-      ctx.fillRect(513 + tipShift, 132, 1, 1);
-      ctx.fillRect(514 + tipShift, 133, 1, 1);
-      ctx.fillStyle = "rgba(40, 44, 62, 0.68)";
-      ctx.fillRect(548 + Math.min(1, tipShift), 174, 1, 2);
-    }
-
-    // 7. 三層高空陣風像素雨絲（隨 wind 動態改變斜率與落速）
-    const rainSlope = 0.24 + wind * 0.3;
-    const rainSpeedMult = 0.85 + wind * 0.65;
+    // 3. 三層斜落細雨絲（順應 `\` 方向；右側遮雨棚與主角區域自動壓低至 22% 透明度）
+    const rainSlope = 0.24 + wind * 0.26;
+    const rainSpeedMult = 0.85 + wind * 0.55;
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
       if (!reduceMotion) {
@@ -3808,36 +3747,35 @@ function initTitleAtmosphere() {
         }
         if (d.x > W + 40) d.x -= W + 110;
       }
-      const x1 = d.x;
-      const y1 = d.y;
-      const x2 = x1 + d.len * rainSlope;
-      const y2 = y1 + d.len;
+      const shelterFade = d.x > 460 && d.y > 65 ? 0.22 : 1.0;
+      const baseAlpha = d.tier === 2 ? 0.27 : d.tier === 1 ? 0.17 : 0.11;
+      const a = baseAlpha * shelterFade;
       ctx.strokeStyle =
         d.tier === 2
-          ? "rgba(148, 232, 255, 0.28)"
+          ? `rgba(148, 232, 255, ${a.toFixed(3)})`
           : d.tier === 1
-            ? "rgba(130, 175, 235, 0.18)"
-            : "rgba(120, 145, 210, 0.11)";
+            ? `rgba(130, 175, 235, ${a.toFixed(3)})`
+            : `rgba(120, 145, 210, ${a.toFixed(3)})`;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x + d.len * rainSlope, d.y + d.len);
       ctx.stroke();
     }
 
-    // 8. 露台積水與欄杆微細水花
+    // 4. 左中濕潤露台積水微細水花（x ∈ [45, 335], y ∈ [224, 368]）
     for (let i = 0; i < splashes.length; i++) {
       const sp = splashes[i];
       if (!reduceMotion) {
-        sp.life -= sp.rate * (0.85 + wind * 0.35) * dt;
+        sp.life -= sp.rate * (0.85 + wind * 0.3) * dt;
         if (sp.life <= 0) {
-          sp.x = 56 + Math.floor(Math.random() * 330);
-          sp.y = 228 + Math.floor(Math.random() * 130);
+          sp.x = 45 + Math.floor(Math.random() * 290);
+          sp.y = 224 + Math.floor(Math.random() * 144);
           sp.life = 0.65 + Math.random() * 1.1;
         }
       }
       if (sp.life > 0.62 && sp.life < 0.88) {
-        const a = ((sp.life - 0.62) / 0.26) * 0.44;
+        const a = ((sp.life - 0.62) / 0.26) * 0.42;
         ctx.fillStyle = `rgba(145, 240, 255, ${a.toFixed(2)})`;
         ctx.fillRect(sp.x, sp.y, 1, 1);
         ctx.fillRect(sp.x + 2, sp.y, 1, 1);
