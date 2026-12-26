@@ -153,6 +153,9 @@ class GameEngine:
         self.action_cursor: int = 0
         self.logs: List[str] = []
         self._next_building_uid: int = 1
+        self._undo_stack: List[Dict[str, Any]] = []
+        self._redo_stack: List[Dict[str, Any]] = []
+        self._history_locked_by_refresh: bool = False
 
     # ------------------------------------------------------------------
     # 初始化與開局
@@ -189,6 +192,7 @@ class GameEngine:
         self.players = []
         self.logs = []
         self._next_building_uid = 1
+        self._clear_turn_history(locked_by_refresh=False)
 
         chosen_human_avatar = human_avatar if human_avatar in AVATAR_ROSTER else "human"
 
@@ -453,8 +457,71 @@ class GameEngine:
             p.shop_discount = discounts.get(p.id, 0)
             p.shop_cards = self._generate_player_shop(p)
 
+    def _clear_turn_history(self, locked_by_refresh: bool = False) -> None:
+        self._undo_stack = []
+        self._redo_stack = []
+        self._history_locked_by_refresh = locked_by_refresh
+
+    def _make_undo_snapshot(self, player: Player, label: str) -> Optional[Dict[str, Any]]:
+        if player.is_ai:
+            return None
+        return {
+            "player_id": player.id,
+            "label": label,
+            "player": copy.deepcopy(player),
+            "logs": list(self.logs),
+            "next_building_uid": self._next_building_uid,
+        }
+
+    def _commit_undo_snapshot(self, snap: Optional[Dict[str, Any]]) -> None:
+        if snap is None:
+            return
+        self._undo_stack.append(snap)
+        if len(self._undo_stack) > 50:
+            self._undo_stack.pop(0)
+        self._redo_stack = []
+
+    def _restore_snapshot(self, snap: Dict[str, Any]) -> None:
+        pid = snap["player_id"]
+        restored = copy.deepcopy(snap["player"])
+        for idx, p in enumerate(self.players):
+            if p.id == pid:
+                self.players[idx] = restored
+                break
+        self.logs = list(snap["logs"])
+        self._next_building_uid = int(snap["next_building_uid"])
+
+    def undo_action(self, player_id: int) -> Tuple[bool, str]:
+        ok, player, err = self._check_active_actor(player_id)
+        if not ok or player is None:
+            return False, err
+        if not self._undo_stack or self._undo_stack[-1]["player_id"] != player.id:
+            if self._history_locked_by_refresh:
+                return False, "刷新商店前的操作已鎖定，無法再撤銷"
+            return False, "目前沒有可撤銷的當日操作"
+        snap = self._undo_stack.pop()
+        cur_snap = self._make_undo_snapshot(player, snap["label"])
+        if cur_snap is not None:
+            self._redo_stack.append(cur_snap)
+        self._restore_snapshot(snap)
+        return True, f"已撤銷：{snap['label']}"
+
+    def redo_action(self, player_id: int) -> Tuple[bool, str]:
+        ok, player, err = self._check_active_actor(player_id)
+        if not ok or player is None:
+            return False, err
+        if not self._redo_stack or self._redo_stack[-1]["player_id"] != player.id:
+            return False, "目前沒有可重做的操作"
+        snap = self._redo_stack.pop()
+        cur_snap = self._make_undo_snapshot(player, snap["label"])
+        if cur_snap is not None:
+            self._undo_stack.append(cur_snap)
+        self._restore_snapshot(snap)
+        return True, f"已重做：{snap['label']}"
+
     def _enter_action_phase(self) -> None:
         self.phase = "action"
+        self._clear_turn_history(locked_by_refresh=False)
         alive = self.alive_players()
         human_ids = [p.id for p in alive if not p.is_ai]
         if human_ids:
@@ -536,6 +603,7 @@ class GameEngine:
         if player.money < price:
             return False, f"金錢不足（購買【{card['name']}】需要 ${price}）"
 
+        snap = self._make_undo_snapshot(player, f"購買【{card['name']}】")
         player.money -= price
         slot["sold"] = True
         player.hand.append(copy.deepcopy(card))
@@ -548,6 +616,7 @@ class GameEngine:
         zone_name = "應對區" if zone == "counter" else "增益區"
         surge_step = self.get_zone_surge_step(zone)
         self._add_log(f"{player.name} 以 ${price} 購入【{card['name']}】({TIER_LABELS[card['tier']]})")
+        self._commit_undo_snapshot(snap)
         return True, f"已購入【{card['name']}】（{zone_name}其餘商品漲價 +${surge_step}）"
 
     def refresh_shop(self, player_id: int) -> Tuple[bool, str]:
@@ -560,6 +629,8 @@ class GameEngine:
         if player.money < cost:
             return False, f"金錢不足（本次刷新需要 ${cost}）"
 
+        if not player.is_ai:
+            self._clear_turn_history(locked_by_refresh=True)
         player.money -= cost
         player.shop_refreshes_this_round += 1
         buffs = [s for s in player.shop_cards if s.get("zone") == "buff"]
@@ -609,10 +680,12 @@ class GameEngine:
         if not self._can_afford(player, cost):
             return False, f"資源不足（需要 {_format_cost(cost)}）"
 
+        snap = self._make_undo_snapshot(player, f"建造{cfg['name']}")
         self._pay_cost(player, cost)
         player.buildings.append({"id": self._next_building_uid, "type": btype, "level": 1})
         self._next_building_uid += 1
         self._add_log(f"{player.name} 建造了 1 座【{cfg['name']} 鐵級】（消耗 {_format_cost(cost)}）")
+        self._commit_undo_snapshot(snap)
         return True, f"成功建造 {cfg['name']}（鐵級）"
 
     def upgrade_building(self, player_id: int, building_id: int) -> Tuple[bool, str]:
@@ -640,9 +713,11 @@ class GameEngine:
         if not self._can_afford(player, cost):
             return False, f"資源不足（升級需要 {_format_cost(cost)}）"
 
+        snap = self._make_undo_snapshot(player, f"升級{cfg['name']}")
         self._pay_cost(player, cost)
         target["level"] = next_lv
         self._add_log(f"{player.name} 將【{cfg['name']}】升級至{_level_tier_label(next_lv)}（消耗 {_format_cost(cost)}）")
+        self._commit_undo_snapshot(snap)
         return True, f"{cfg['name']} 已升級至{_level_tier_label(next_lv)}"
 
     def upgrade_tech(self, player_id: int) -> Tuple[bool, str]:
@@ -660,10 +735,12 @@ class GameEngine:
         if not self._can_afford(player, cost):
             return False, f"資源不足！研發主科技（{_level_tier_label(next_lv)}）需要 {_format_cost(cost)}"
 
+        snap = self._make_undo_snapshot(player, f"升級主科技→{TECH_CONFIG[next_lv]['name']}")
         self._pay_cost(player, cost)
         player.tech_level = next_lv
         player.tech_upgraded_this_round = True
         self._add_log(f"{player.name} 主科技突破至【{TECH_CONFIG[next_lv]['name']}】！")
+        self._commit_undo_snapshot(snap)
         return True, f"成功升級至主科技（{_level_tier_label(next_lv)}）"
 
     def upgrade_spec_tech(self, player_id: int, btype: str) -> Tuple[bool, str]:
@@ -688,12 +765,14 @@ class GameEngine:
         if not self._can_afford(player, cost):
             return False, f"資源不足！研發【{lv_cfg['name']}】需要 {_format_cost(cost)}"
 
+        snap = self._make_undo_snapshot(player, f"研發{SPEC_TECH_CONFIG[btype]['title']}·{lv_cfg['name']}")
         self._pay_cost(player, cost)
         player.spec_tech[btype] = next_lv
 
         self._add_log(
             f"{player.name} 研發【{SPEC_TECH_CONFIG[btype]['title']}·{_spec_tier_label(next_lv)}：{lv_cfg['name']}】"
         )
+        self._commit_undo_snapshot(snap)
         return True, f"{SPEC_TECH_CONFIG[btype]['title']}已升至{_spec_tier_label(next_lv)}"
 
     # ------------------------------------------------------------------
@@ -743,6 +822,7 @@ class GameEngine:
             if card["attr"] != ev_attr:
                 return False, f"屬性不符！本回合為【{ATTR_LABELS[ev_attr]}】事件，只能打出同屬性應對卡。"
 
+            snap = self._make_undo_snapshot(player, f"打出【{card['name']}】")
             played = player.hand.pop(hand_index)
             player.counter_played = played
 
@@ -769,6 +849,7 @@ class GameEngine:
                     self._add_log(f"{player.name} 透過【{played['name']}】免費升級：{up_text}")
 
             self._add_log(f"{player.name} 打出應對卡【{played['name']}】防禦【{self.current_event['name']}】")
+            self._commit_undo_snapshot(snap)
             return True, f"已部署應對卡【{played['name']}】"
 
         # 2. 增益卡 = 啟動對應建築本回合超頻
@@ -779,6 +860,7 @@ class GameEngine:
             if player.count_buildings(target_type) == 0:
                 return False, f"尚未擁有{BUILDING_CONFIG[target_type]['name']}，無法啟動此超頻卡"
 
+            snap = self._make_undo_snapshot(player, f"打出【{card['name']}】")
             played = player.hand.pop(hand_index)
             bonus = played.get("bonus", {})
 
@@ -811,6 +893,7 @@ class GameEngine:
             self._add_log(
                 f"{player.name} 啟動【{played['name']}】超頻所有{BUILDING_CONFIG[target_type]['name']}{up_msg}"
             )
+            self._commit_undo_snapshot(snap)
             return True, f"已啟動【{played['name']}】超頻{up_msg}"
 
         return False, "不支援的卡牌類型"
@@ -1379,6 +1462,7 @@ class GameEngine:
         if not ok or player is None:
             return False, err
 
+        self._clear_turn_history(locked_by_refresh=False)
         self.action_cursor += 1
         if self.action_cursor >= len(self.action_order):
             self._run_ai_actions_and_settle()
@@ -1584,6 +1668,28 @@ class GameEngine:
             else {}
         )
 
+        can_undo = (
+            self.phase == "action"
+            and active_player is not None
+            and bool(self._undo_stack)
+            and self._undo_stack[-1]["player_id"] == active_player.id
+        )
+        can_redo = (
+            self.phase == "action"
+            and active_player is not None
+            and bool(self._redo_stack)
+            and self._redo_stack[-1]["player_id"] == active_player.id
+        )
+        history_view = {
+            "can_undo": can_undo,
+            "can_redo": can_redo,
+            "undo_count": len(self._undo_stack) if can_undo else 0,
+            "redo_count": len(self._redo_stack) if can_redo else 0,
+            "last_undo_label": self._undo_stack[-1]["label"] if can_undo else None,
+            "last_redo_label": self._redo_stack[-1]["label"] if can_redo else None,
+            "locked_by_refresh": bool(self._history_locked_by_refresh and self.phase == "action"),
+        }
+
         return {
             "mode": self.mode,
             "difficulty": self.difficulty,
@@ -1598,6 +1704,7 @@ class GameEngine:
             "current_event": copy.deepcopy(self.current_event),
             "next_event": copy.deepcopy(self.next_event),
             "shop": shop_view,
+            "history": history_view,
             "standings": self.get_standings(),
             "logs": list(self.logs),
             "build_costs": build_costs,

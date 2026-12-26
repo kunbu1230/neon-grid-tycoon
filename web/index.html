@@ -40,6 +40,10 @@
           <span id="desk-corp-name">--</span>
           <span class="mono-num corp-badge-lv" id="desk-corp-lv">鐵級</span>
         </div>
+        <div class="history-btn-group history-btn-group-hud" aria-label="當日操作撤銷與重做">
+          <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-undo" data-compact="1" title="目前沒有可撤銷的當日操作" disabled>↩</button>
+          <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-redo" data-compact="1" title="目前沒有可重做的操作" disabled>↪</button>
+        </div>
         <button type="button" class="gear-btn" id="btn-open-settings" title="系統選單（設定 / 規則 / 開新局）" aria-label="系統選單">
           <span aria-hidden="true">⚙️</span>
           <span>設定</span>
@@ -168,6 +172,10 @@
               <span class="tv-round-banner" id="tv-round-banner">NNN 都市快報 // 全場事件播報</span>
             </div>
             <div class="device-nav-actions">
+              <div class="history-btn-group" aria-label="當日操作撤銷與重做">
+                <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-undo" title="目前沒有可撤銷的當日操作" disabled>↩ 撤銷</button>
+                <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-redo" title="目前沒有可重做的操作" disabled>↪ 重做</button>
+              </div>
               <span class="tv-channel-tag mono-num">REC ● CH-07</span>
               <button type="button" class="btn btn-cyan btn-sm" id="btn-tv-to-shop">💻 前往交易所</button>
             </div>
@@ -262,6 +270,10 @@
               <span class="device-res-pill tech">🔬 <strong id="comp-top-tech">--</strong></span>
             </div>
             <div class="device-nav-actions">
+              <div class="history-btn-group" aria-label="當日操作撤銷與重做">
+                <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-undo" title="目前沒有可撤銷的當日操作" disabled>↩ 撤銷</button>
+                <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-redo" title="目前沒有可重做的操作" disabled>↪ 重做</button>
+              </div>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-comp-to-diorama">🏙️ 產業沙盤</button>
               <button type="button" class="btn btn-ghost btn-sm" id="btn-comp-to-tv">📺 新聞電視</button>
             </div>
@@ -323,7 +335,7 @@
                     <div class="panel-header">
                       <div>
                         <h2>🏪 卡牌交易所</h2>
-                        <p class="sub-note" id="shop-status-note">應對區每回合首次刷新免費；增益區不可刷新。</p>
+                        <p class="sub-note" id="shop-status-note">應對區每回合首次刷新免費（刷新後將鎖定先前的當日撤銷）；增益區不可刷新。</p>
                       </div>
                       <div class="shop-wallet-pill mono-num" title="目前可用資金">
                         <span class="shop-wallet-label">目前資金</span>
@@ -361,7 +373,7 @@
                     <div class="panel-header">
                       <div>
                         <h2>🔬 科技研發中心 (R&amp;D TERMINAL)</h2>
-                        <p class="sub-note">主科技每回限升 1 階（解鎖高階卡）｜專精樹解鎖建築升級</p>
+                        <p class="sub-note">主科技決定商店卡池、專精上限與建造折扣（每回限升 1 階）｜專精樹解鎖建築升階與專屬被動</p>
                       </div>
                     </div>
                     <div class="tech-panel-body">
@@ -504,6 +516,10 @@
             <span class="device-res-pill tech">🔬 <strong id="dio-res-tech">--</strong></span>
           </div>
           <div class="device-nav-actions">
+            <div class="history-btn-group" aria-label="當日操作撤銷與重做">
+              <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-undo" title="目前沒有可撤銷的當日操作" disabled>↩ 撤銷</button>
+              <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-redo" title="目前沒有可重做的操作" disabled>↪ 重做</button>
+            </div>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-dio-to-tech">🔬 前往研發科技</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-dio-to-shop">💻 前往交易所</button>
           </div>
@@ -539,7 +555,13 @@
           <h2>🎴 企業手牌 <span class="count-pill mono-num" id="hand-count-badge">0 張</span></h2>
           <div class="passive-strip" id="passive-strip"></div>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-hand">✕ 收起手牌 [Esc]</button>
+        <div class="hand-drawer-right">
+          <div class="history-btn-group" aria-label="當日操作撤銷與重做">
+            <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-undo" title="目前沒有可撤銷的當日操作" disabled>↩ 撤銷</button>
+            <button type="button" class="btn btn-ghost btn-sm history-btn js-btn-redo" title="目前沒有可重做的操作" disabled>↪ 重做</button>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-close-hand">✕ 收起手牌 [Esc]</button>
+        </div>
       </div>
       <div class="hand-grid" id="hand-grid"></div>
     </div>
@@ -1009,6 +1031,23 @@
       <div class="modal-footer gameover-footer">
         <button type="button" class="btn btn-ghost" id="btn-gameover-replay-ending">← 重看結局</button>
         <button type="button" class="btn btn-cyan btn-lg" id="btn-play-again">返回主畫面</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 每日結算前條件式提醒彈窗 -->
+  <div class="modal-backdrop hidden" id="endturn-confirm-modal">
+    <div class="modal-card endturn-modal-card" role="dialog" aria-modal="true" aria-label="結束今日前確認">
+      <div class="modal-header">
+        <h2>⚠️ 結束今日前確認</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-endturn-confirm">✕</button>
+      </div>
+      <p class="endturn-modal-intro">偵測到以下尚未處理的項目，確定要直接進入今日結算嗎？</p>
+      <div class="endturn-reminder-list" id="endturn-confirm-list"></div>
+      <div class="endturn-modal-footer">
+        <button type="button" class="btn btn-cyan" id="btn-endturn-open-hand">🎴 打開手牌盒</button>
+        <button type="button" class="btn btn-ghost" id="btn-endturn-cancel">返回調整</button>
+        <button type="button" class="btn btn-magenta" id="btn-endturn-proceed">仍要結束今日 ➔</button>
       </div>
     </div>
   </div>

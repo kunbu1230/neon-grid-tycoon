@@ -161,6 +161,9 @@ const rulesModal = document.getElementById("rules-modal");
 const endingModal = document.getElementById("ending-modal");
 const gameoverModal = document.getElementById("gameover-modal");
 const settingsModal = document.getElementById("settings-modal");
+const endturnConfirmModal = document.getElementById("endturn-confirm-modal");
+const endturnConfirmList = document.getElementById("endturn-confirm-list");
+const btnEndturnOpenHand = document.getElementById("btn-endturn-open-hand");
 const btnCompEndTurn = document.getElementById("btn-comp-end-turn");
 
 function showToast(message, kind = "info") {
@@ -508,6 +511,7 @@ function openTitleScreen() {
   }
   closeHandDrawer();
   closeSettingsModal();
+  if (endturnConfirmModal) endturnConfirmModal.classList.add("hidden");
   if (typeof closeEndingScreen === "function") closeEndingScreen();
   if (gameoverModal) gameoverModal.classList.add("hidden");
   if (rulesModal) rulesModal.classList.add("hidden");
@@ -874,6 +878,7 @@ function renderAll() {
   }
 
   applyDeviceState();
+  syncHistoryControls();
   renderRoomProps();
   renderPreview();
   renderCommander();
@@ -1540,23 +1545,63 @@ function renderTech() {
   const body = document.getElementById("tech-body");
   if (!body) return;
 
-  const nodePerks = {
-    1: "應對/增益：僅鐵級",
-    2: "解鎖銅卡 · 建築 -$1",
-    3: "解鎖銀卡 · 增益去鐵",
-    4: "解鎖稀有金卡 · 建築 -$2",
+  const nodePerksList = {
+    1: [
+      "商店卡池：僅鐵級",
+      "專精上限：銅級",
+      "建造折扣：無",
+    ],
+    2: [
+      "商店解鎖：銅級卡",
+      "專精上限：銀級",
+      "新建建築 -$1",
+      "倍率超頻 +0.10",
+    ],
+    3: [
+      "商店解鎖：銀級卡",
+      "增益區不再出鐵級卡",
+      "專精上限：金級",
+      "建造 -$1｜超頻 +0.15 / 耗 -1",
+    ],
+    4: [
+      "商店解鎖：稀有金級卡",
+      "增益區不再出鐵級卡",
+      "新建建築 -$2",
+      "倍率超頻 +0.20 / 耗 -1",
+    ],
   };
+
+  function buildMainTechBullets(lv) {
+    const t = techMap[lv];
+    if (!t) return [];
+    const bullets = [];
+    const shopRange = t.shop_tiers?.map((k) => tierLabel(k)).join(" / ") || "";
+    const buffRange = t.shop_buff_tiers?.map((k) => tierLabel(k)).join(" / ") || "";
+    bullets.push(`應對區卡池：${shopRange}`);
+    bullets.push(`增益區卡池：${buffRange}${lv >= 3 ? "（不再出鐵級卡）" : ""}`);
+    bullets.push(`專精研發上限：${specTierLabel(t.max_spec_level)}`);
+    if (t.build_discount > 0) bullets.push(`新建建築費用：-$${t.build_discount}`);
+    if (t.overclock_bonus_mult > 0) {
+      const redTxt = t.overclock_upkeep_reduction > 0 ? `，維持消耗 -${t.overclock_upkeep_reduction}` : "";
+      bullets.push(`銀/金倍率型超頻：產出 +${t.overclock_bonus_mult.toFixed(2)}${redTxt}`);
+    }
+    return bullets;
+  }
+
   const nodesHtml = [1, 2, 3, 4]
     .map((lv) => {
       const tCfg = techMap[lv];
       const stateCls = lv < p.tech_level ? "done" : lv === p.tech_level ? "current" : "";
       const shortName = tCfg.name.replace(/^(?:Lv\.\d+\s*|(?:鐵|銅|銀|金)級\s*[·・]\s*)/, "");
+      const perksHtml = (nodePerksList[lv] || [])
+        .map((line) => `<li>${line}</li>`)
+        .join("");
       return `
         <div class="tech-node ${stateCls}">
           <img src="/assets/tech/tech_lv${lv}.jpg" class="pixel-art tech-icon tech-icon-lv${lv}" alt="${shortName}" />
           <div class="tech-node-lv mono-num">${lv < p.tech_level ? "✅ " : lv === p.tech_level ? "▶ " : ""}${levelTierLabel(lv)}</div>
           <div class="tech-node-name">${shortName}</div>
-          <div class="tech-node-perk">${nodePerks[lv]}</div>
+          <ul class="tech-node-perks">${perksHtml}</ul>
         </div>
       `;
     })
@@ -1568,9 +1613,12 @@ function renderTech() {
         <img src="/assets/tech/tech_lv4.jpg" class="pixel-art tech-next-icon tech-icon-lv4" alt="主科技滿級" />
         <div>
           <div class="tech-lv-title">🎉 主科技已達頂峰</div>
-          <div class="muted-text" style="font-size:0.8rem;margin-top:4px">${cur.description}</div>
+          <div class="tech-next-sub">已解鎖全部高階商店與超頻紅利</div>
         </div>
       </div>
+      <ul class="tech-next-perks">
+        ${buildMainTechBullets(4).map((b) => `<li>${b}</li>`).join("")}
+      </ul>
       <div class="bldg-status-pill bldg-status-ok" style="text-align:center">✅ 最高權限已解鎖</div>
     </div>
   `;
@@ -1584,10 +1632,13 @@ function renderTech() {
         <div class="tech-next-head">
           <img src="/assets/tech/tech_lv${nextLv}.jpg" class="pixel-art tech-next-icon tech-icon-lv${nextLv}" alt="${next.name}" />
           <div>
-            <div style="font-size:0.88rem;font-weight:800;color:var(--cyan)">下一階突破：${next.name}</div>
-            <div class="muted-text" style="font-size:0.78rem;margin-top:4px">${next.description}</div>
+            <div class="tech-next-title">下一階突破：${next.name}</div>
+            <div class="tech-next-sub">升級後立即生效，每回合限升 1 階</div>
           </div>
         </div>
+        <ul class="tech-next-perks">
+          ${buildMainTechBullets(nextLv).map((b) => `<li>${b}</li>`).join("")}
+        </ul>
         <button class="btn btn-cyan btn-sm" id="btn-upgrade-tech" style="width:100%" ${
           canUpgrade ? "" : "disabled"
         }>
@@ -1610,10 +1661,31 @@ function renderTech() {
       .map((i) => `<span class="spec-pip ${i <= curLv ? "filled" : ""}"></span>`)
       .join("");
 
-    const unlockedSummary =
-      curLv === 0 ? "尚未研發專精階段" : `已啟用：${specTierLabel(curLv)} · ${scfg.levels[curLv].name}`;
-    let actionHtml = `<div class="bldg-status-pill bldg-status-ok" style="text-align:center">✅ 專精滿級</div>`;
+    const tiersRoadmapHtml = [1, 2, 3]
+      .map((lv) => {
+        const lvCfg = scfg.levels[lv];
+        if (!lvCfg) return "";
+        const isUnlocked = lv <= curLv;
+        const isNext = lv === nextLv;
+        const rowCls = isUnlocked ? "is-unlocked" : isNext ? "is-next" : "is-locked";
+        const icon = isUnlocked ? "✅" : isNext ? "▶" : "🔒";
+        const tierName = specTierLabel(lv);
+        const costTag = isUnlocked
+          ? `<span class="spec-tier-badge is-active">已啟用</span>`
+          : `<span class="spec-tier-cost mono-num">${formatCost(lvCfg.cost)}</span>`;
+        return `
+          <div class="spec-tier-row ${rowCls}">
+            <div class="spec-tier-head">
+              <span class="spec-tier-name">${icon} ${tierName} · ${lvCfg.name}</span>
+              ${costTag}
+            </div>
+            <div class="spec-tier-desc">${lvCfg.description}</div>
+          </div>
+        `;
+      })
+      .join("");
 
+    let actionHtml = `<div class="bldg-status-pill bldg-status-ok" style="text-align:center">✅ 專精滿級</div>`;
     if (nextCfg) {
       const lockedByMain = nextLv > maxSpecAllowed;
       const affordable = !lockedByMain && canAfford(p, nextCfg.cost);
@@ -1627,23 +1699,18 @@ function renderTech() {
 
     specsHtml += `
       <div class="tech-mod-card ${curLv === 3 ? "researched" : ""}">
-        <div>
+        <div class="spec-card-body">
           <div class="tech-mod-head">
             <span class="spec-title-wrap">
               <img src="/assets/buildings/bldg_${btype}.jpg" class="pixel-art spec-thumb" alt="${scfg.title}" />
               <span>${scfg.icon} ${scfg.title}</span>
             </span>
-            <span class="mono-num" style="color:var(--tech-purple)">${specTierLabel(curLv)}</span>
+            <span class="mono-num spec-cur-badge">${specTierLabel(curLv)}</span>
           </div>
-          <div class="spec-pips" style="margin:6px 0">${specPips}</div>
-          <div style="font-size:0.76rem;color:var(--cyan);font-weight:700">${unlockedSummary}</div>
-          ${
-            nextCfg
-              ? `<div class="muted-text" style="font-size:0.74rem;margin-top:4px">下一階【${nextCfg.name}】：${nextCfg.description}</div>`
-              : `<div class="muted-text" style="font-size:0.74rem;margin-top:4px">${scfg.levels[3].description}</div>`
-          }
+          <div class="spec-pips" style="margin:6px 0 8px">${specPips}</div>
+          <div class="spec-tier-list">${tiersRoadmapHtml}</div>
         </div>
-        <div>${actionHtml}</div>
+        <div class="spec-card-action">${actionHtml}</div>
       </div>
     `;
   });
@@ -1652,17 +1719,16 @@ function renderTech() {
     <div class="tech-top-grid">
       <div class="tech-stepper-box">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-          <div class="tech-lv-title">${cur.name}</div>
-          <span class="mono-num" style="font-size:0.78rem;color:var(--cyan)">
-            專精上限 ${specTierLabel(cur.max_spec_level)} ｜ 倍率超頻 +${cur.overclock_bonus_mult}
+          <div class="tech-lv-title">目前主科技：${cur.name}</div>
+          <span class="mono-num tech-cur-meta">
+            專精上限 ${specTierLabel(cur.max_spec_level)} ｜ 倍率超頻 +${cur.overclock_bonus_mult.toFixed(2)}
           </span>
         </div>
         <div class="tech-stepper">${nodesHtml}</div>
-        <div class="muted-text" style="font-size:0.78rem">${cur.description}</div>
       </div>
       ${nextCardHtml}
     </div>
-    <div style="font-size:0.83rem;font-weight:800;color:#d8b4fe;margin-bottom:8px">⚙️ 三大建築階梯專精樹</div>
+    <div class="spec-section-title">⚙️ 三大建築專精路線（已啟用效果持續生效，可同時研發多條）</div>
     <div class="spec-grid">${specsHtml}</div>
   `;
 
@@ -2648,7 +2714,144 @@ function playSettlementShowcase(settle, nextState) {
   });
 }
 
-async function triggerEndTurnWithFlip() {
+function syncHistoryControls() {
+  const h = currentState?.history || {};
+  const isAction = Boolean(currentState && currentState.phase === "action");
+  const canUndo = isAction && Boolean(h.can_undo);
+  const canRedo = isAction && Boolean(h.can_redo);
+  const undoCount = canUndo ? Number(h.undo_count || 0) : 0;
+  const redoCount = canRedo ? Number(h.redo_count || 0) : 0;
+
+  let undoTitle = "目前沒有可撤銷的當日操作";
+  if (canUndo) {
+    undoTitle = `撤銷：${h.last_undo_label} [Ctrl+Z]`;
+  } else if (isAction && h.locked_by_refresh) {
+    undoTitle = "刷新商店前的操作已鎖定，無法撤銷";
+  }
+  const redoTitle = canRedo ? `重做：${h.last_redo_label} [Ctrl+Y]` : "目前沒有可重做的操作";
+
+  document.querySelectorAll(".js-btn-undo").forEach((btn) => {
+    btn.disabled = !canUndo;
+    btn.title = undoTitle;
+    const compact = btn.dataset.compact === "1";
+    btn.textContent = compact
+      ? (undoCount > 0 ? `↩ ${undoCount}` : "↩")
+      : (undoCount > 0 ? `↩ 撤銷 (${undoCount})` : "↩ 撤銷");
+  });
+
+  document.querySelectorAll(".js-btn-redo").forEach((btn) => {
+    btn.disabled = !canRedo;
+    btn.title = redoTitle;
+    const compact = btn.dataset.compact === "1";
+    btn.textContent = compact
+      ? (redoCount > 0 ? `↪ ${redoCount}` : "↪")
+      : (redoCount > 0 ? `↪ 重做 (${redoCount})` : "↪ 重做");
+  });
+}
+
+function performHistoryAction(kind) {
+  if (!currentState || currentState.active_player_id === null || currentState.phase !== "action") return;
+  const h = currentState.history || {};
+  if (kind === "undo" && !h.can_undo) return;
+  if (kind === "redo" && !h.can_redo) return;
+  playSfx("ui_click");
+  apiPost("/api/action", {
+    player_id: currentState.active_player_id,
+    action: kind,
+  });
+}
+
+function getEndTurnReminders(state) {
+  const items = [];
+  let hasHandAction = false;
+  if (!state || state.phase !== "action" || !state.active_player) {
+    return { items, hasHandAction };
+  }
+  const p = state.active_player;
+  const hand = Array.isArray(p.hand) ? p.hand : [];
+  const ev = state.current_event;
+  const pv = state.preview || {};
+
+  // 1. 尚有同屬性應對卡未打出
+  if (!p.counter_played && ev) {
+    const matching = hand.filter((c) => c.card_type === "counter" && c.attr === ev.attr);
+    if (matching.length > 0) {
+      hasHandAction = true;
+      const names = matching.slice(0, 2).map((c) => `【${c.name}】`).join("、");
+      const more = matching.length > 2 ? ` 等 ${matching.length} 張` : "";
+      items.push({
+        level: "danger",
+        icon: "🛡️",
+        title: `尚有同屬性應對卡未打出`,
+        detail: `本回合事件為【${ev.name}】（${attrLabel(ev.attr)}），手中有 ${names}${more} 可直接防禦。`,
+      });
+    }
+  }
+
+  // 2. 結算高風險警告（淘汰 / 跳電）
+  if (pv.will_eliminate) {
+    items.push({
+      level: "danger",
+      icon: "💀",
+      title: "結算後合成糧食將歸零（直接淘汰）",
+      detail: "請先確認是否要補糧、增建農田或啟動農田超頻卡。",
+    });
+  } else if (pv.blackout) {
+    items.push({
+      level: "warn",
+      icon: "⚡",
+      title: "電力不足，所有工廠將跳電停工",
+      detail: "結算時所有工廠產出將歸零，可先確認是否能補電或改用其他超頻。",
+    });
+  }
+
+  // 3. 尚有可對應現有建築的超頻增益卡未啟動
+  if (!p.overclock_card) {
+    const ownedTypes = new Set((p.buildings || []).map((b) => b.type));
+    const usableBuffs = hand.filter((c) => c.card_type === "buff" && ownedTypes.has(c.target_type));
+    if (usableBuffs.length > 0) {
+      hasHandAction = true;
+      const names = usableBuffs.slice(0, 2).map((c) => `【${c.name}】`).join("、");
+      const more = usableBuffs.length > 2 ? ` 等 ${usableBuffs.length} 張` : "";
+      items.push({
+        level: "info",
+        icon: "⚡",
+        title: "本回合尚未啟動超頻增益卡",
+        detail: `手中有 ${names}${more} 可搭配現有建築使用（每回合限用 1 張）。`,
+      });
+    }
+  }
+
+  return { items, hasHandAction };
+}
+
+function closeEndTurnConfirmModal() {
+  if (endturnConfirmModal) endturnConfirmModal.classList.add("hidden");
+}
+
+function openEndTurnConfirmModal(reminder) {
+  if (!endturnConfirmModal || !endturnConfirmList) return;
+  endturnConfirmList.innerHTML = reminder.items
+    .map(
+      (it) => `
+        <div class="endturn-reminder-item is-${it.level}">
+          <div class="endturn-reminder-head">
+            <span class="endturn-reminder-icon">${it.icon}</span>
+            <strong>${it.title}</strong>
+          </div>
+          <p class="endturn-reminder-detail">${it.detail}</p>
+        </div>
+      `
+    )
+    .join("");
+  if (btnEndturnOpenHand) {
+    btnEndturnOpenHand.classList.toggle("hidden", !reminder.hasHandAction);
+  }
+  endturnConfirmModal.classList.remove("hidden");
+  playSfx("ui_click");
+}
+
+async function triggerEndTurnWithFlip(opts = {}) {
   if (currentState && currentState.phase === "game_over") {
     renderGameOver();
     return;
@@ -2656,6 +2859,14 @@ async function triggerEndTurnWithFlip() {
   if (!currentState || currentState.active_player_id === null || currentState.phase !== "action" || isEndingTurn) {
     return;
   }
+  if (!opts.skipConfirm) {
+    const reminder = getEndTurnReminders(currentState);
+    if (reminder.items.length > 0) {
+      openEndTurnConfirmModal(reminder);
+      return;
+    }
+  }
+  closeEndTurnConfirmModal();
   isEndingTurn = true;
   hasFlippedCalendar = true;
   syncCalendarBeacon();
@@ -3053,6 +3264,50 @@ if (btnCompEndTurn) {
   btnCompEndTurn.addEventListener("click", () => {
     openDevice("room");
     triggerEndTurnWithFlip();
+  });
+}
+
+// 當日撤銷 / 重做按鈕
+document.querySelectorAll(".js-btn-undo").forEach((btn) => {
+  btn.addEventListener("click", () => performHistoryAction("undo"));
+});
+document.querySelectorAll(".js-btn-redo").forEach((btn) => {
+  btn.addEventListener("click", () => performHistoryAction("redo"));
+});
+
+// 每日結算前條件式提醒彈窗按鈕
+const btnCloseEndturnConfirm = document.getElementById("btn-close-endturn-confirm");
+const btnEndturnCancel = document.getElementById("btn-endturn-cancel");
+const btnEndturnProceed = document.getElementById("btn-endturn-proceed");
+if (btnCloseEndturnConfirm) {
+  btnCloseEndturnConfirm.addEventListener("click", () => {
+    playSfx("ui_click");
+    closeEndTurnConfirmModal();
+  });
+}
+if (btnEndturnCancel) {
+  btnEndturnCancel.addEventListener("click", () => {
+    playSfx("ui_click");
+    closeEndTurnConfirmModal();
+  });
+}
+if (btnEndturnOpenHand) {
+  btnEndturnOpenHand.addEventListener("click", () => {
+    playSfx("ui_click");
+    closeEndTurnConfirmModal();
+    openHandDrawer();
+  });
+}
+if (btnEndturnProceed) {
+  btnEndturnProceed.addEventListener("click", () => {
+    closeEndTurnConfirmModal();
+    openDevice("room");
+    triggerEndTurnWithFlip({ skipConfirm: true });
+  });
+}
+if (endturnConfirmModal) {
+  endturnConfirmModal.addEventListener("click", (e) => {
+    if (e.target === endturnConfirmModal) closeEndTurnConfirmModal();
   });
 }
 
@@ -4084,6 +4339,7 @@ document.addEventListener("keydown", (e) => {
   const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
   const blockingModalOpen =
     (settingsModal && !settingsModal.classList.contains("hidden")) ||
+    (endturnConfirmModal && !endturnConfirmModal.classList.contains("hidden")) ||
     !rulesModal.classList.contains("hidden") ||
     (endingModal && !endingModal.classList.contains("hidden")) ||
     !gameoverModal.classList.contains("hidden") ||
@@ -4125,6 +4381,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (tutorialActive) {
       closeTutorial(true);
+    } else if (endturnConfirmModal && !endturnConfirmModal.classList.contains("hidden")) {
+      closeEndTurnConfirmModal();
     } else if (settingsModal && !settingsModal.classList.contains("hidden")) {
       closeSettingsModal();
     } else if (!rulesModal.classList.contains("hidden")) {
@@ -4143,6 +4401,20 @@ document.addEventListener("keydown", (e) => {
       closeDevice();
     }
     return;
+  }
+
+  if (!blockingModalOpen && !isTyping && currentState?.phase === "action") {
+    const key = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && key === "z") {
+      e.preventDefault();
+      performHistoryAction(e.shiftKey ? "redo" : "undo");
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && key === "y") {
+      e.preventDefault();
+      performHistoryAction("redo");
+      return;
+    }
   }
 
   if (!blockingModalOpen && !isTyping && !handDrawerOpen && activeDevice === "room" && currentState?.phase === "action") {
