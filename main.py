@@ -382,12 +382,12 @@ class NeonGridHandler(BaseHTTPRequestHandler):
         with ENGINE_LOCK:
             engine = _get_engine(sid)
             if path == "/api/new":
-                mode = str(data.get("mode", "vs_ai"))
-                player_count = int(data.get("player_count", 4))
-                human_name = str(data.get("human_name", "霓虹財團")).strip() or "霓虹財團"
-                human_avatar = str(data.get("human_avatar", "human")).strip() or "human"
-                difficulty = str(data.get("difficulty", "normal")).strip() or "normal"
                 try:
+                    mode = str(data.get("mode", "vs_ai"))
+                    player_count = int(data.get("player_count", 4))
+                    human_name = str(data.get("human_name", "霓虹財團")).strip() or "霓虹財團"
+                    human_avatar = str(data.get("human_avatar", "human")).strip() or "human"
+                    difficulty = str(data.get("difficulty", "normal")).strip() or "normal"
                     engine.start_new_game(
                         mode=mode,
                         player_count=player_count,
@@ -395,44 +395,52 @@ class NeonGridHandler(BaseHTTPRequestHandler):
                         human_avatar=human_avatar,
                         difficulty=difficulty,
                     )
-                except ValueError as exc:
+                except (ValueError, TypeError) as exc:
                     self._send_json({"ok": False, "message": str(exc)}, status=400)
                     return
                 self._send_json({"ok": True, "message": "新遊戲已啟動", "state": engine.to_dict()})
                 return
 
             if path == "/api/action":
-                pid = int(data.get("player_id", 0))
-                act = str(data.get("action", ""))
-                if act == "build":
-                    ok, msg = engine.build_building(pid, str(data.get("btype", "")))
-                elif act == "upgrade":
-                    ok, msg = engine.upgrade_building(pid, int(data.get("building_id", -1)))
-                elif act == "tech":
-                    ok, msg = engine.upgrade_tech(pid)
-                elif act == "upgrade_spec":
-                    ok, msg = engine.upgrade_spec_tech(pid, str(data.get("btype", "")))
-                elif act == "buy_shop":
-                    ok, msg = engine.buy_shop_card(pid, int(data.get("shop_index", -1)))
-                elif act == "refresh_shop":
-                    ok, msg = engine.refresh_shop(pid)
-                elif act == "play_card":
-                    ok, msg = engine.play_card(pid, int(data.get("hand_index", -1)))
-                else:
-                    ok, msg = False, f"不支援的操作指令：{act}"
+                try:
+                    pid = int(data.get("player_id", 0))
+                    act = str(data.get("action", ""))
+                    if act == "build":
+                        ok, msg = engine.build_building(pid, str(data.get("btype", "")))
+                    elif act == "upgrade":
+                        ok, msg = engine.upgrade_building(pid, int(data.get("building_id", -1)))
+                    elif act == "tech":
+                        ok, msg = engine.upgrade_tech(pid)
+                    elif act == "upgrade_spec":
+                        ok, msg = engine.upgrade_spec_tech(pid, str(data.get("btype", "")))
+                    elif act == "buy_shop":
+                        ok, msg = engine.buy_shop_card(pid, int(data.get("shop_index", -1)))
+                    elif act == "refresh_shop":
+                        ok, msg = engine.refresh_shop(pid)
+                    elif act == "play_card":
+                        ok, msg = engine.play_card(pid, int(data.get("hand_index", -1)))
+                    else:
+                        ok, msg = False, f"不支援的操作指令：{act}"
+                except (ValueError, TypeError) as exc:
+                    self._send_json({"ok": False, "message": str(exc)}, status=400)
+                    return
                 self._send_json({"ok": ok, "message": msg, "state": engine.to_dict()})
                 return
 
             if path == "/api/end_turn":
-                pid = int(data.get("player_id", 0))
-                prev_round = engine.round
-                prev_phase = engine.phase
-                ok, msg = engine.end_player_turn(pid)
-                settlement = None
-                if ok and (engine.round != prev_round or (prev_phase != "game_over" and engine.phase == "game_over")):
-                    actor = engine.get_player(pid)
-                    if actor and actor.last_round_summary:
-                        settlement = actor.last_round_summary
+                try:
+                    pid = int(data.get("player_id", 0))
+                    prev_round = engine.round
+                    prev_phase = engine.phase
+                    ok, msg = engine.end_player_turn(pid)
+                    settlement = None
+                    if ok and (engine.round != prev_round or (prev_phase != "game_over" and engine.phase == "game_over")):
+                        actor = engine.get_player(pid)
+                        if actor and actor.last_round_summary:
+                            settlement = actor.last_round_summary
+                except (ValueError, TypeError) as exc:
+                    self._send_json({"ok": False, "message": str(exc)}, status=400)
+                    return
                 self._send_json({"ok": ok, "message": msg, "settlement": settlement, "state": engine.to_dict()})
                 return
 
