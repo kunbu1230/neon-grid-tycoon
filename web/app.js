@@ -4418,6 +4418,15 @@ document.addEventListener("keydown", (e) => {
       closeHandDrawer();
     } else if (activeDevice !== "room") {
       closeDevice();
+    } else if (
+      currentState &&
+      currentState.phase === "action" &&
+      !isBootTransitioning &&
+      !isEndingTurn &&
+      startModal.classList.contains("hidden")
+    ) {
+      playSfx("ui_click");
+      openSettingsModal();
     }
     return;
   }
