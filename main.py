@@ -421,8 +421,6 @@ class NeonGridHandler(BaseHTTPRequestHandler):
                         ok, msg = engine.play_card(pid, int(data.get("hand_index", -1)))
                     elif act == "undo":
                         ok, msg = engine.undo_action(pid)
-                    elif act == "redo":
-                        ok, msg = engine.redo_action(pid)
                     else:
                         ok, msg = False, f"不支援的操作指令：{act}"
                 except (ValueError, TypeError) as exc:

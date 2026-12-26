@@ -154,7 +154,6 @@ class GameEngine:
         self.logs: List[str] = []
         self._next_building_uid: int = 1
         self._undo_stack: List[Dict[str, Any]] = []
-        self._redo_stack: List[Dict[str, Any]] = []
         self._history_locked_by_refresh: bool = False
 
     # ------------------------------------------------------------------
@@ -459,7 +458,6 @@ class GameEngine:
 
     def _clear_turn_history(self, locked_by_refresh: bool = False) -> None:
         self._undo_stack = []
-        self._redo_stack = []
         self._history_locked_by_refresh = locked_by_refresh
 
     def _make_undo_snapshot(self, player: Player, label: str) -> Optional[Dict[str, Any]]:
@@ -479,7 +477,6 @@ class GameEngine:
         self._undo_stack.append(snap)
         if len(self._undo_stack) > 50:
             self._undo_stack.pop(0)
-        self._redo_stack = []
 
     def _restore_snapshot(self, snap: Dict[str, Any]) -> None:
         pid = snap["player_id"]
@@ -500,24 +497,8 @@ class GameEngine:
                 return False, "刷新商店前的操作已鎖定，無法再撤銷"
             return False, "目前沒有可撤銷的當日操作"
         snap = self._undo_stack.pop()
-        cur_snap = self._make_undo_snapshot(player, snap["label"])
-        if cur_snap is not None:
-            self._redo_stack.append(cur_snap)
         self._restore_snapshot(snap)
         return True, f"已撤銷：{snap['label']}"
-
-    def redo_action(self, player_id: int) -> Tuple[bool, str]:
-        ok, player, err = self._check_active_actor(player_id)
-        if not ok or player is None:
-            return False, err
-        if not self._redo_stack or self._redo_stack[-1]["player_id"] != player.id:
-            return False, "目前沒有可重做的操作"
-        snap = self._redo_stack.pop()
-        cur_snap = self._make_undo_snapshot(player, snap["label"])
-        if cur_snap is not None:
-            self._undo_stack.append(cur_snap)
-        self._restore_snapshot(snap)
-        return True, f"已重做：{snap['label']}"
 
     def _enter_action_phase(self) -> None:
         self.phase = "action"
@@ -1674,19 +1655,10 @@ class GameEngine:
             and bool(self._undo_stack)
             and self._undo_stack[-1]["player_id"] == active_player.id
         )
-        can_redo = (
-            self.phase == "action"
-            and active_player is not None
-            and bool(self._redo_stack)
-            and self._redo_stack[-1]["player_id"] == active_player.id
-        )
         history_view = {
             "can_undo": can_undo,
-            "can_redo": can_redo,
             "undo_count": len(self._undo_stack) if can_undo else 0,
-            "redo_count": len(self._redo_stack) if can_redo else 0,
             "last_undo_label": self._undo_stack[-1]["label"] if can_undo else None,
-            "last_redo_label": self._redo_stack[-1]["label"] if can_redo else None,
             "locked_by_refresh": bool(self._history_locked_by_refresh and self.phase == "action"),
         }
 

@@ -132,6 +132,7 @@ const settleStatusLine = document.getElementById("settle-status-line");
 const roomInspectBar = document.getElementById("room-inspect-bar");
 
 const FAST_SETTLE_KEY = "neon_grid_fast_settle_v1";
+const SKIP_ENDTURN_REMIND_KEY = "neon_grid_skip_endturn_remind_v1";
 
 function isFastSettle() {
   try {
@@ -145,6 +146,28 @@ function setFastSettle(enabled) {
   try {
     window.localStorage.setItem(FAST_SETTLE_KEY, enabled ? "1" : "0");
   } catch {}
+}
+
+function isSkipEndTurnRemind() {
+  try {
+    return window.localStorage.getItem(SKIP_ENDTURN_REMIND_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setSkipEndTurnRemind(enabled) {
+  try {
+    window.localStorage.setItem(SKIP_ENDTURN_REMIND_KEY, enabled ? "1" : "0");
+  } catch {}
+}
+
+function syncEndTurnRemindToggles() {
+  const skip = isSkipEndTurnRemind();
+  const sChk = document.getElementById("chk-skip-endturn-remind");
+  const mChk = document.getElementById("chk-endturn-mute-remind");
+  if (sChk) sChk.checked = skip;
+  if (mChk) mChk.checked = skip;
 }
 
 function playComboPop(stepIndex, kind) {
@@ -2314,11 +2337,22 @@ function renderGameOver() {
 
 function initFastSettleUi() {
   const chk = document.getElementById("chk-fast-settle");
-  if (!chk) return;
-  chk.checked = isFastSettle();
-  chk.addEventListener("change", () => {
-    setFastSettle(chk.checked);
-    playSfx("ui_click");
+  if (chk) {
+    chk.checked = isFastSettle();
+    chk.addEventListener("change", () => {
+      setFastSettle(chk.checked);
+      playSfx("ui_click");
+    });
+  }
+  syncEndTurnRemindToggles();
+  ["chk-skip-endturn-remind", "chk-endturn-mute-remind"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      setSkipEndTurnRemind(el.checked);
+      syncEndTurnRemindToggles();
+      playSfx("ui_click");
+    });
   });
 }
 
@@ -2718,9 +2752,7 @@ function syncHistoryControls() {
   const h = currentState?.history || {};
   const isAction = Boolean(currentState && currentState.phase === "action");
   const canUndo = isAction && Boolean(h.can_undo);
-  const canRedo = isAction && Boolean(h.can_redo);
   const undoCount = canUndo ? Number(h.undo_count || 0) : 0;
-  const redoCount = canRedo ? Number(h.redo_count || 0) : 0;
 
   let undoTitle = "目前沒有可撤銷的當日操作";
   if (canUndo) {
@@ -2728,7 +2760,6 @@ function syncHistoryControls() {
   } else if (isAction && h.locked_by_refresh) {
     undoTitle = "刷新商店前的操作已鎖定，無法撤銷";
   }
-  const redoTitle = canRedo ? `重做：${h.last_redo_label} [Ctrl+Y]` : "目前沒有可重做的操作";
 
   document.querySelectorAll(".js-btn-undo").forEach((btn) => {
     btn.disabled = !canUndo;
@@ -2738,26 +2769,16 @@ function syncHistoryControls() {
       ? (undoCount > 0 ? `↩ ${undoCount}` : "↩")
       : (undoCount > 0 ? `↩ 撤銷 (${undoCount})` : "↩ 撤銷");
   });
-
-  document.querySelectorAll(".js-btn-redo").forEach((btn) => {
-    btn.disabled = !canRedo;
-    btn.title = redoTitle;
-    const compact = btn.dataset.compact === "1";
-    btn.textContent = compact
-      ? (redoCount > 0 ? `↪ ${redoCount}` : "↪")
-      : (redoCount > 0 ? `↪ 重做 (${redoCount})` : "↪ 重做");
-  });
 }
 
-function performHistoryAction(kind) {
+function performHistoryAction() {
   if (!currentState || currentState.active_player_id === null || currentState.phase !== "action") return;
   const h = currentState.history || {};
-  if (kind === "undo" && !h.can_undo) return;
-  if (kind === "redo" && !h.can_redo) return;
+  if (!h.can_undo) return;
   playSfx("ui_click");
   apiPost("/api/action", {
     player_id: currentState.active_player_id,
-    action: kind,
+    action: "undo",
   });
 }
 
@@ -2847,6 +2868,7 @@ function openEndTurnConfirmModal(reminder) {
   if (btnEndturnOpenHand) {
     btnEndturnOpenHand.classList.toggle("hidden", !reminder.hasHandAction);
   }
+  syncEndTurnRemindToggles();
   endturnConfirmModal.classList.remove("hidden");
   playSfx("ui_click");
 }
@@ -2859,7 +2881,7 @@ async function triggerEndTurnWithFlip(opts = {}) {
   if (!currentState || currentState.active_player_id === null || currentState.phase !== "action" || isEndingTurn) {
     return;
   }
-  if (!opts.skipConfirm) {
+  if (!opts.skipConfirm && !isSkipEndTurnRemind()) {
     const reminder = getEndTurnReminders(currentState);
     if (reminder.items.length > 0) {
       openEndTurnConfirmModal(reminder);
@@ -3267,12 +3289,9 @@ if (btnCompEndTurn) {
   });
 }
 
-// 當日撤銷 / 重做按鈕
+// 當日撤銷按鈕
 document.querySelectorAll(".js-btn-undo").forEach((btn) => {
-  btn.addEventListener("click", () => performHistoryAction("undo"));
-});
-document.querySelectorAll(".js-btn-redo").forEach((btn) => {
-  btn.addEventListener("click", () => performHistoryAction("redo"));
+  btn.addEventListener("click", () => performHistoryAction());
 });
 
 // 每日結算前條件式提醒彈窗按鈕
@@ -4405,14 +4424,9 @@ document.addEventListener("keydown", (e) => {
 
   if (!blockingModalOpen && !isTyping && currentState?.phase === "action") {
     const key = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && key === "z") {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && key === "z") {
       e.preventDefault();
-      performHistoryAction(e.shiftKey ? "redo" : "undo");
-      return;
-    }
-    if ((e.ctrlKey || e.metaKey) && key === "y") {
-      e.preventDefault();
-      performHistoryAction("redo");
+      performHistoryAction();
       return;
     }
   }
